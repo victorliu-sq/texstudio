@@ -46,8 +46,8 @@ HEADERS += \
     $$PWD/latexcompleter_p.h \
     $$PWD/latexdocument.h \
     $$PWD/latexeditorview.h \
-    $$PWD/viminputbinding.h \
-    $$PWD/vimregisters.h \
+    $$PWD/plugin/vim/viminputbinding.h \
+    $$PWD/plugin/vim/vimregisters.h \
     $$PWD/latexeditorview_config.h \
     $$PWD/latexlog.h \
     $$PWD/latexlogwidget.h \
@@ -156,8 +156,8 @@ SOURCES += \
     $$PWD/latexcompleter.cpp \
     $$PWD/latexdocument.cpp \
     $$PWD/latexeditorview.cpp \
-    $$PWD/viminputbinding.cpp \
-    $$PWD/vimregisters.cpp \
+    $$PWD/plugin/vim/viminputbinding.cpp \
+    $$PWD/plugin/vim/vimregisters.cpp \
     $$PWD/latexlog.cpp \
     $$PWD/latexlogwidget.cpp \
     $$PWD/latexoutputfilter.cpp \

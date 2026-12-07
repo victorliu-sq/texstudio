@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-#include "viminputbinding.h"
-#include "vimregisters.h"
+#include "plugin/vim/viminputbinding.h"
+#include "plugin/vim/vimregisters.h"
 #include "latexeditorview.h"
 #include "latexdocument.h"
 #include "qeditor.h"

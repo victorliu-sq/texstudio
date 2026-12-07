@@ -9,7 +9,7 @@
 #include "qdocument.h"
 #include "qeditor.h"
 #include "testutil.h"
-#include "vimregisters.h"
+#include "plugin/vim/vimregisters.h"
 #include "qlanguagedefinition.h"
 #include <QtTest/QtTest>
 

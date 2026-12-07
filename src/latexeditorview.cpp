@@ -11,7 +11,7 @@
 
 #include "latexeditorview.h"
 #include "latexeditorview_config.h"
-#include "viminputbinding.h"
+#include "plugin/vim/viminputbinding.h"
 
 #include "filedialog.h"
 #include "latexcompleter.h"
