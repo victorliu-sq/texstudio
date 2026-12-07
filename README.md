@@ -77,6 +77,19 @@ operator (`dgj`).
 
 ## Building on macOS
 
+One command installs the Homebrew packages that are missing, builds, and puts
+the result in `/Applications/TeXstudio.app`:
+
+```sh
+src/plugin/install-macos.sh
+```
+
+Run it again after changing the code or merging upstream; only what changed is
+rebuilt. It will not replace a TeXstudio it did not install itself unless
+given `--force`.
+
+The same steps by hand, without the install:
+
 ```sh
 brew install cmake ninja qt hunspell poppler-qt6 pkgconf
 export PKG_CONFIG_PATH="$(brew --prefix poppler-qt6)/lib/pkgconfig"
