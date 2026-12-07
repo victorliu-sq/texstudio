@@ -52,6 +52,14 @@ VimRegister VimRegisters::read(QChar name) const
 {
     if (name == QLatin1Char('_'))
         return {};
+    // The unnamed register is the system clipboard, like Vim's
+    // clipboard=unnamed: text copied in another application pastes with p, and
+    // y / d / x make their text available to Command-V everywhere.
+    if (name == QLatin1Char('"')) {
+        const VimRegister clipboard = read(QLatin1Char('+'));
+        if (!clipboard.text.isEmpty() || !clipboard.blocks.isEmpty())
+            return clipboard;
+    }
     if (name == QLatin1Char('+') || name == QLatin1Char('*')) {
         const QMimeData *mime = QApplication::clipboard()->mimeData(clipboardMode(name));
         if (!mime)
@@ -84,7 +92,7 @@ void VimRegisters::write(QChar name, const VimRegister &value, bool yank)
     VimRegister stored = value;
     if (name >= QLatin1Char('A') && name <= QLatin1Char('Z'))
         stored = appendRegister(read(name), value);
-    if (name == QLatin1Char('+') || name == QLatin1Char('*')) {
+    if (name == QLatin1Char('+') || name == QLatin1Char('*') || name == QLatin1Char('"')) {
         auto *mime = new QMimeData;
         mime->setText(stored.text);
         QJsonObject object;
@@ -92,9 +100,9 @@ void VimRegisters::write(QChar name, const VimRegister &value, bool yank)
         object.insert(QStringLiteral("blocks"), QJsonArray::fromStringList(stored.blocks));
         mime->setData(registerMimeType, QJsonDocument(object).toJson(QJsonDocument::Compact));
         QApplication::clipboard()->setMimeData(mime, clipboardMode(name));
-    } else if (name != QLatin1Char('"')) {
-        m_values.insert(name.toLower(), stored);
     }
+    if (name != QLatin1Char('+') && name != QLatin1Char('*') && name != QLatin1Char('"'))
+        m_values.insert(name.toLower(), stored);
     m_values.insert(QLatin1Char('"'), stored);
 
     // Explicit destinations leave the automatic history alone.

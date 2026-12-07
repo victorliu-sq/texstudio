@@ -778,6 +778,66 @@ void LatexEditorViewTest::vimVisualLineStaysOnCurrentLine()
     edView->updateSettings();
 }
 
+void LatexEditorViewTest::vimArrowKeys()
+{
+    if (skipVimUiTestInQuickRuns())
+        return;
+
+    const int oldMode = edView->getConfig()->editingMode;
+    edView->getConfig()->editingMode = LatexEditorViewConfig::VimEditing;
+    edView->updateSettings();
+
+    QStringList lines;
+    for (int i = 0; i < 12; ++i)
+        lines << QString("one two three four five six l%1").arg(i);
+    edView->editor->setText(lines.join("\n"), false);
+    edView->editor->setFocus();
+
+    // Normal mode: plain arrows step once, Shift+arrows step five lines or three words.
+    edView->editor->setCursorPosition(0, 0, false);
+    QTest::keyClick(edView->editor, Qt::Key_Down);
+    QEQUAL(edView->editor->cursor().lineNumber(), 1);
+    QTest::keyClick(edView->editor, Qt::Key_Down, Qt::ShiftModifier);
+    QEQUAL(edView->editor->cursor().lineNumber(), 6);
+    QVERIFY(!edView->editor->cursor().hasSelection());
+    QTest::keyClick(edView->editor, Qt::Key_Up, Qt::ShiftModifier);
+    QEQUAL(edView->editor->cursor().lineNumber(), 1);
+    QTest::keyClick(edView->editor, Qt::Key_Right);
+    QEQUAL(edView->editor->cursor().columnNumber(), 1);
+    QTest::keyClick(edView->editor, Qt::Key_Left);
+    QEQUAL(edView->editor->cursor().columnNumber(), 0);
+    QTest::keyClick(edView->editor, Qt::Key_Right, Qt::ShiftModifier);
+    QEQUAL(edView->editor->cursor().columnNumber(), QString("one two three ").length());
+    QTest::keyClick(edView->editor, Qt::Key_Left, Qt::ShiftModifier);
+    QEQUAL(edView->editor->cursor().columnNumber(), 0);
+    QEQUAL(edView->editor->inputModeLabel(), QString("NORMAL"));
+
+    // Visual line mode: arrows extend the selection instead of being swallowed.
+    edView->editor->setCursorPosition(2, 0, false);
+    QTest::keyClicks(edView->editor, "V");
+    QTest::keyClick(edView->editor, Qt::Key_Down);
+    QEQUAL(edView->editor->cursor().startLineNumber(), 2);
+    QEQUAL(edView->editor->cursor().endLineNumber(), 3);
+    QTest::keyClick(edView->editor, Qt::Key_Down, Qt::ShiftModifier);
+    QEQUAL(edView->editor->cursor().endLineNumber(), 8);
+    QTest::keyClick(edView->editor, Qt::Key_Up, Qt::ShiftModifier);
+    QEQUAL(edView->editor->cursor().endLineNumber(), 3);
+    QEQUAL(edView->editor->inputModeLabel(), QString("V-LINE"));
+    QTest::keyClick(edView->editor, Qt::Key_D);
+    QEQUAL(edView->editor->document()->lineCount(), 10);
+
+    // Characterwise visual mode: Right extends by one character.
+    edView->editor->setCursorPosition(0, 0, false);
+    QTest::keyClicks(edView->editor, "v");
+    QTest::keyClick(edView->editor, Qt::Key_Right);
+    QTest::keyClick(edView->editor, Qt::Key_Right);
+    QEQUAL(edView->editor->cursor().selectedText(), QString("one"));
+    QTest::keyClick(edView->editor, Qt::Key_Escape);
+
+    edView->getConfig()->editingMode = oldMode;
+    edView->updateSettings();
+}
+
 void LatexEditorViewTest::vimVisualBlockCtrlV()
 {
     if (skipVimUiTestInQuickRuns())

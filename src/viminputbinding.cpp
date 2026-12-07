@@ -10,6 +10,25 @@
 #include <functional>
 
 namespace {
+
+// Ctrl-[ and Ctrl-C both cancel like Escape: they leave Insert and Visual
+// mode, drop a pending operator and close the : / ? prompt.
+bool isVimCancelChord(const QKeyEvent *event)
+{
+    if (!event) return false;
+#ifdef Q_OS_MAC
+    // Qt reports physical Control as Meta and Command as Control on macOS.
+    // Command-C must stay Copy, so only physical Control counts for C.
+    const bool physicalControl = (event->modifiers() & Qt::MetaModifier) != 0;
+    const bool command = (event->modifiers() & Qt::ControlModifier) != 0;
+    if (event->key() == Qt::Key_C)
+        return physicalControl && !command;
+    return event->key() == Qt::Key_BracketLeft && (physicalControl || command);
+#else
+    // Elsewhere Ctrl-C is the platform's Copy shortcut and is left alone.
+    return event->key() == Qt::Key_BracketLeft && (event->modifiers() & Qt::ControlModifier);
+#endif
+}
 bool isModifierKey(const QKeyEvent *event)
 {
     return event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control
@@ -73,6 +92,8 @@ struct VimMotion {
         Right,
         Up,
         Down,
+        DisplayUp,
+        DisplayDown,
         WordForward,
         WordBackward,
         WordEnd,
@@ -207,7 +228,7 @@ protected:
                 if (stepHistory(1))
                     return true;
             }
-            if (keyEvent->key() == Qt::Key_Escape || (keyEvent->key() == Qt::Key_BracketLeft && (keyEvent->modifiers() & Qt::ControlModifier))) {
+            if (keyEvent->key() == Qt::Key_Escape || isVimCancelChord(keyEvent)) {
                 closePrompt();
                 return true;
             }
@@ -399,7 +420,19 @@ public:
             editor->redo();
             return true;
         }
-        if ((event->modifiers() & Qt::AltModifier) || ((event->modifiers() & Qt::MetaModifier) && !isVisualBlockShortcut(event))) {
+        if (isMacPasteShortcut(event)) {
+            clearPending(editor);
+            m_selectedRegister = QLatin1Char('+');
+            if (m_mode == VimMode::Visual || m_mode == VimMode::VisualLine || m_mode == VimMode::VisualBlock) {
+                replaceVisualSelectionWithRegister(editor);
+            } else {
+                setMode(VimMode::Normal, editor);
+                putRegister(editor, false);
+            }
+            m_selectedRegister = QLatin1Char('"');
+            return true;
+        }
+        if ((event->modifiers() & Qt::AltModifier) || ((event->modifiers() & Qt::MetaModifier) && !isVisualBlockShortcut(event) && !isVimCancelChord(event))) {
             clearPending(editor);
             return false;
         }
@@ -559,11 +592,14 @@ public:
     bool shouldOverrideShortcut(const QKeyEvent *event) const
     {
         if (!event) return false;
-        if (isCtrlLeftBracket(event)) return true;
+        if (isVimCancelChord(event)) return true;
         if (m_mode == VimMode::Normal && isVimRedoShortcut(event))
             return true;
 #ifdef Q_OS_MAC
-        return false;
+        // Keep Command-V away from the Edit > Paste action so it pastes the Vim way.
+        return isMacPasteShortcut(event)
+               && (m_mode == VimMode::Normal || m_mode == VimMode::Visual
+                   || m_mode == VimMode::VisualLine || m_mode == VimMode::VisualBlock);
 #else
         return event
                && event->matches(QKeySequence::Paste)
@@ -648,7 +684,7 @@ private:
                 m_selectedRegister = event->text().at(0);
             } else {
                 clearPending(editor);
-                if (event->key() != Qt::Key_Escape && !isCtrlLeftBracket(event))
+                if (event->key() != Qt::Key_Escape && !isVimCancelChord(event))
                     QApplication::beep();
             }
             return true;
@@ -772,9 +808,17 @@ private:
         return event && event->key() == Qt::Key_R && hasVimControlModifier(event);
     }
 
-    static bool isCtrlLeftBracket(const QKeyEvent *event)
+    // Command-V on macOS pastes the system clipboard outside Insert mode too.
+    static bool isMacPasteShortcut(const QKeyEvent *event)
     {
-        return event->key() == Qt::Key_BracketLeft && hasVimControlModifier(event);
+#ifdef Q_OS_MAC
+        return event && event->key() == Qt::Key_V
+               && (event->modifiers() & Qt::ControlModifier)
+               && !(event->modifiers() & (Qt::MetaModifier | Qt::AltModifier | Qt::ShiftModifier));
+#else
+        Q_UNUSED(event)
+        return false;
+#endif
     }
 
     static bool isVisualBlockShortcut(const QKeyEvent *event)
@@ -784,7 +828,8 @@ private:
         if (event->key() == Qt::Key_V)
         {
 #ifdef Q_OS_MAC
-            return (event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)) != 0;
+            // Physical Control-V only (Qt calls it Meta). Command-V is Paste.
+            return (event->modifiers() & Qt::MetaModifier) != 0 && (event->modifiers() & Qt::ControlModifier) == 0;
 #else
             return (event->modifiers() & Qt::ControlModifier) != 0 && (event->modifiers() & Qt::MetaModifier) == 0;
 #endif
@@ -892,7 +937,7 @@ private:
 
     bool handlePendingMark(QKeyEvent *event, QEditor *editor)
     {
-        if (event->key() == Qt::Key_Escape || isCtrlLeftBracket(event)) {
+        if (event->key() == Qt::Key_Escape || isVimCancelChord(event)) {
             clearPending(editor);
             return true;
         }
@@ -949,7 +994,7 @@ private:
 
     bool handleInsertMode(QKeyEvent *event, QEditor *editor)
     {
-        if (event->key() == Qt::Key_Escape || isCtrlLeftBracket(event)) {
+        if (event->key() == Qt::Key_Escape || isVimCancelChord(event)) {
             finishInsertSession(editor);
             return true;
         }
@@ -1071,10 +1116,13 @@ private:
         }
         if (m_pendingMarkAction != VimPendingMarkAction::None)
             return handlePendingMark(event, editor);
-        if (event->key() == Qt::Key_Escape || isCtrlLeftBracket(event)) {
+        if (event->key() == Qt::Key_Escape || isVimCancelChord(event)) {
             clearPending(editor);
             leaveVisualMode(editor, true);
             setMode(VimMode::Normal, editor);
+            // Cancelling in Normal mode also drops the search highlight, like :noh.
+            if (m_view)
+                m_view->clearVimSearchHighlight();
             return true;
         }
 
@@ -1094,6 +1142,11 @@ private:
             if (!(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) && !event->text().isEmpty() && event->text().at(0) == QLatin1Char('g')) {
                 gotoLine(editor, m_count > 0 ? m_count : 1);
                 m_count = 0;
+                return true;
+            }
+            VimMotion displayMotion;
+            if (parseDisplayLineMotion(event, consumeCountOrOne(), displayMotion)) {
+                moveByMotion(editor, displayMotion);
                 return true;
             }
         }
@@ -1187,7 +1240,7 @@ private:
             m_count = m_count * 10 + event->text().toInt();
             return true;
         }
-        if (event->key() == Qt::Key_Escape || isCtrlLeftBracket(event)) {
+        if (event->key() == Qt::Key_Escape || isVimCancelChord(event)) {
             clearPending(editor);
             setMode(VimMode::Normal, editor);
             return true;
@@ -1263,7 +1316,7 @@ private:
 
     bool handleVisualMode(QKeyEvent *event, QEditor *editor)
     {
-        if (event->key() == Qt::Key_Escape || isCtrlLeftBracket(event)) {
+        if (event->key() == Qt::Key_Escape || isVimCancelChord(event)) {
             leaveVisualMode(editor, true);
             return true;
         }
@@ -1282,9 +1335,25 @@ private:
             beginVisualBlock(editor);
             return true;
         }
+        if (m_lastG) {
+            m_lastG = false;
+            VimMotion gMotion;
+            bool parsed = parseDisplayLineMotion(event, consumeCountOrOne(), gMotion);
+            if (!parsed && !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+                    && event->text() == QLatin1String("g")) {
+                gMotion.kind = VimMotion::FileStart;
+                parsed = true;
+            }
+            if (parsed) {
+                moveByMotion(editor, gMotion);
+                updateVisualSelection(editor);
+            }
+            return true;
+        }
         if (!(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) && !event->text().isEmpty()) {
             const QChar key = event->text().at(0);
             switch (key.unicode()) {
+            case 'g': m_lastG = true; return true;
             case 'v': leaveVisualMode(editor, true); return true;
             case 'V': beginVisualLine(editor); return true;
             case 'I':
@@ -1300,7 +1369,8 @@ private:
                 }
                 break;
             case 'y': yankVisualSelection(editor); return true;
-            case 'd': deleteVisualSelection(editor, false); return true;
+            case 'd':
+            case 'x': deleteVisualSelection(editor, false); return true;
             case 'c': deleteVisualSelection(editor, true); return true;
             case '>': shiftVisualSelection(editor, true); return true;
             case '<': shiftVisualSelection(editor, false); return true;
@@ -1318,9 +1388,52 @@ private:
         return true;
     }
 
+    // After g: j / k and the Down / Up arrows move by one line as displayed,
+    // so a long wrapped paragraph can be walked row by row.
+    bool parseDisplayLineMotion(QKeyEvent *event, int count, VimMotion &motion)
+    {
+        if (event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+            return false;
+        const QString text = event->text();
+        if (event->key() == Qt::Key_Down || text == QLatin1String("j"))
+            motion.kind = VimMotion::DisplayDown;
+        else if (event->key() == Qt::Key_Up || text == QLatin1String("k"))
+            motion.kind = VimMotion::DisplayUp;
+        else
+            return false;
+        motion.count = qMax(1, count);
+        return true;
+    }
+
     bool parseMotion(QKeyEvent *event, int count, VimMotion &motion)
     {
         motion.count = qMax(1, count);
+        // Arrow keys move like h/j/k/l in every non-insert mode, so they extend
+        // a Visual selection and work after an operator. With Shift they take
+        // bigger steps: five lines vertically, three words horizontally.
+        if (!(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
+            const bool shift = event->modifiers() & Qt::ShiftModifier;
+            switch (event->key()) {
+            case Qt::Key_Up:
+                motion.kind = VimMotion::Up;
+                if (shift) motion.count *= 5;
+                return true;
+            case Qt::Key_Down:
+                motion.kind = VimMotion::Down;
+                if (shift) motion.count *= 5;
+                return true;
+            case Qt::Key_Left:
+                motion.kind = shift ? VimMotion::WordBackward : VimMotion::Left;
+                if (shift) motion.count *= 3;
+                return true;
+            case Qt::Key_Right:
+                motion.kind = shift ? VimMotion::WordForward : VimMotion::Right;
+                if (shift) motion.count *= 3;
+                return true;
+            default:
+                break;
+            }
+        }
         if (!event->text().isEmpty() && !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
             const QChar key = event->text().at(0);
             switch (key.unicode()) {
@@ -1536,6 +1649,8 @@ private:
                 cursor.moveTo(line, qMin(preferredColumn, cursor.document()->line(line).length()));
                 break;
             }
+            case VimMotion::DisplayUp: cursor.movePosition(1, QDocumentCursor::Up, QDocumentCursor::MoveMode(QDocumentCursor::MoveAnchor | QDocumentCursor::ThroughWrap)); break;
+            case VimMotion::DisplayDown: cursor.movePosition(1, QDocumentCursor::Down, QDocumentCursor::MoveMode(QDocumentCursor::MoveAnchor | QDocumentCursor::ThroughWrap)); break;
             case VimMotion::WordForward: moveVimWord(cursor, motion.kind); break;
             case VimMotion::WordBackward: moveVimWord(cursor, motion.kind); break;
             case VimMotion::WordEnd: moveVimWord(cursor, motion.kind); break;

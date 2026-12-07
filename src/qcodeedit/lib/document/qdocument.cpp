@@ -7134,8 +7134,10 @@ void QDocumentPrivate::drawCursors(QPainter *p, const QDocument::PaintContext &c
                 switch (style) {
                 case QDocument::BlockCursorStyle: {
                     p->setPen(Qt::NoPen);
-                    QColor col = cursorColor;
-                    col.setAlpha(160);
+                    // A pale yellow block is easy to tell from the thin insert
+                    // caret and from selections on both dark and light themes.
+                    QColor col = cur.handle()->hasFlag(QDocumentCursorHandle::ExternalCursor) ? cursorColor : QColor(255, 213, 79);
+                    col.setAlpha(150);
                     p->setBrush(QBrush(col));
                     const QPointF pt = cur.documentPosition();
                     p->drawRect(QRectF(pt.x(), pt.y(), cursorWidth(cur), QDocumentPrivate::m_lineSpacing));
