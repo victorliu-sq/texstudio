@@ -481,7 +481,13 @@ void LatexEditorViewTest::vimVisualBoundaries()
             QTest::keyClick(view.editor, Qt::Key_Escape);
             i += 5;
         } else if (keys.mid(i, 7) == "<Block>") {
+#ifdef Q_OS_MAC
+            // Visual block is physical Control-V, which Qt reports as Meta
+            // on macOS; Command-V pastes.
+            QTest::keyClick(view.editor, Qt::Key_V, Qt::MetaModifier);
+#else
             QTest::keyClick(view.editor, Qt::Key_V, Qt::ControlModifier);
+#endif
             i += 7;
         } else {
             QTest::keyClicks(view.editor, keys.mid(i++, 1));
