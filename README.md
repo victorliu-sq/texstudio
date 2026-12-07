@@ -13,6 +13,103 @@
 [Dev Builds]: https://github.com/texstudio-org/texstudio/actions/workflows/cd.yml
 
 
+# TeXstudio with Vim keys and an Overleaf-like workflow
+
+This is [TeXstudio](https://www.texstudio.org) 4.9.9 with two additions: a
+Vim editing mode, and a save-and-see-the-PDF workflow modelled on Overleaf.
+Everything added lives in [`src/plugin`](src/plugin), so the rest of the tree
+stays close to upstream and upstream releases can be merged in. It is built
+and tested on macOS only. The original TeXstudio README follows below.
+
+## Overleaf-like workflow
+
+| What you do | What happens |
+| --- | --- |
+| Open the application | The document is built and the PDF opens beside the source |
+| Open a chapter without its main file | The main file (the one with `\documentclass` that includes it) is found and loaded, so the chapter builds |
+| `Cmd+S`, or `:w` | Builds and shows the PDF, if the text changed since the last build |
+| Click the green **Recompile** button in the PDF toolbar | Builds and refreshes the preview |
+| `Cmd+Return` in the source | Jumps to that place in the PDF |
+| Double click in the PDF | Jumps to that line in the source |
+| `Esc` | No longer closes the PDF preview |
+
+The PDF preview starts with the text selection tool rather than the magnifier.
+
+## Files panel
+
+| Key | Action |
+| --- | --- |
+| `Cmd+Shift+E` from the editor | Opens the side panel if needed and moves to the Files tree |
+| `Cmd+Shift+E` in the Files tree | Hides the side panel and returns to the editor |
+| `Up` / `Down` | Move between entries |
+| `Right` / `Left` | Expand / collapse a folder |
+| Typing letters | Jumps to the next visible entry whose name contains them; names starting with them win. Forgotten after one second |
+| `Return` | Opens the file, or folds the folder |
+| `Esc` | Returns to the editor, leaving the panel open |
+
+`Cmd+Shift+E` used to insert `\emph{}`; that shortcut is gone.
+
+## Vim mode
+
+Vim mode is on by default. The full list of supported commands is in
+[`src/plugin/vim/README.md`](src/plugin/vim/README.md). On top of that list:
+
+| Key | Action |
+| --- | --- |
+| Arrow keys | Move like `h` `j` `k` `l` in Normal and Visual mode, and after an operator |
+| `Shift+Up` / `Shift+Down` | Five lines up / down |
+| `Shift+Left` / `Shift+Right` | Three words back / forward |
+| `gj` / `gk`, `g Down` / `g Up` | One line as displayed, through a wrapped paragraph |
+| `gg` in Visual mode | Extends the selection to the start of the file |
+| `Ctrl+C`, `Ctrl+[` | Cancel like `Esc`: leave Insert or Visual mode, drop a pending operator, close the `/` `?` `:` prompt |
+| `Esc` or `Ctrl+C` in Normal mode | Also clears the search highlight, like `:noh` |
+| `x` in Visual mode | Deletes the selection, like `d` |
+| `y` `d` `x` `c` | Use the system clipboard, so the text can be pasted in other applications |
+| `p` | Pastes the system clipboard, including text copied elsewhere |
+| `Cmd+V` | Pastes in Normal mode, and replaces the selection in Visual mode |
+| `Ctrl+V` | Visual block (it was `Cmd+V`) |
+
+The Normal-mode block cursor is pale yellow, to tell it apart from the insert
+caret and from selections.
+
+Not supported: key remapping, a `.vimrc`, macros, and `g`-motions after an
+operator (`dgj`).
+
+## Building on macOS
+
+```sh
+brew install cmake ninja qt hunspell poppler-qt6 pkgconf
+export PKG_CONFIG_PATH="$(brew --prefix poppler-qt6)/lib/pkgconfig"
+cmake -S . -B build -G Ninja \
+  -DCMAKE_PREFIX_PATH="$(brew --prefix qt);$(brew --prefix hunspell)" \
+  -DCMAKE_DISABLE_FIND_PACKAGE_QuaZip-Qt6=ON -DCMAKE_DISABLE_FIND_PACKAGE_QuaZip=ON \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+open build/texstudio.app
+```
+
+The Vim tests need a Debug build with `-DTEXSTUDIO_ENABLE_TESTS=ON`; run them
+with `python3 src/plugin/vim/run-tests.py <path to the texstudio executable>`.
+
+## How the code is laid out
+
+| Path | Contents |
+| --- | --- |
+| `src/plugin/plugin.*` | Entry point; the only code that reaches into the main window |
+| `src/plugin/buildonsave.*` | Build on save and at start-up |
+| `src/plugin/rootfinder.*` | Finding the main file of a chapter |
+| `src/plugin/pdfviewer.*` | Recompile button, double click to source, default tool |
+| `src/plugin/filespanel.*` | The Files panel keys |
+| `src/plugin/shortcuts.*` | `Cmd+Return` |
+| `src/plugin/vim/` | Vim key handling and registers |
+
+Upstream files are changed in two ways only: a few lines that create the
+plugin, and the hooks Vim mode needs inside the editor classes.
+
+The Vim mode began as [feiyang-cai/texstudio-vim](https://github.com/feiyang-cai/texstudio-vim).
+
+---
+
 # TeXstudio
 ![CI] [![Codacy Badge]][Codacy TeXstudio]
 
