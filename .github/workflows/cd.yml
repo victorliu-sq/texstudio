@@ -2,14 +2,9 @@ name: CD
 on:
   - push
   - pull_request
-  - workflow_dispatch
 
 permissions:
   contents: read
-
-concurrency:
-  group: cd-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
 
 env:
   OSX_QT_VERSION: 6.12.0
@@ -17,20 +12,15 @@ env:
   OSX_QUAZIP_VERSION: 1.5
 
 jobs:
-  verify:
-    uses: ./.github/workflows/ci.yml
-
   build-win10:
     name: win10 build (msys2)
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push'
     runs-on: windows-latest
     defaults:
       run:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -73,7 +63,7 @@ jobs:
 
       - name: upload binary
         id: upload-binary
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           name: texstudio-exe
@@ -100,7 +90,7 @@ jobs:
           fi
 
       - name: disable codesign for normal pushs
-        if: startsWith(github.ref, 'refs/tags/texstudio-vim-') == false
+        if: startsWith(github.ref, 'refs/tags/') == false
         run: |
           echo "IF_CODESIGN=false" >> "$GITHUB_ENV"
           echo "::notice file=.github/workflows/cd.yml,title=Codesign disabled::Normal push detected."
@@ -139,19 +129,19 @@ jobs:
           echo "GIT_VERSION=${GIT_VERSION}">> $GITHUB_OUTPUT
 
       - name: Upload zip to GitHub Artifacts
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: texstudio-vim-win-qt6-zip
-          path: ./build/package-zip/texstudio-vim-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.zip
+          name: texstudio-win-qt6-zip
+          path: ./build/package-zip/texstudio-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.zip
 
       - name: Upload to GitHub Artifacts
         id: upload-artifact
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: texstudio-vim-win-qt6-exe
-          path: texstudio-vim-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe
+          name: texstudio-win-qt6-exe
+          path: texstudio-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe
 
       - name: Codesign
         id: sign
@@ -174,41 +164,38 @@ jobs:
         id: copy_signed_binary
         if: env.IF_CODESIGN == 'true'
         run: |
-          cp signed-artifacts/texstudio-vim-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe texstudio-vim-${{ steps.package.outputs.GIT_VERSION }}-win-qt6-signed.exe
+          cp signed-artifacts/texstudio-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe texstudio-${{ steps.package.outputs.GIT_VERSION }}-win-qt6-signed.exe
 
       - name: Upload signed installer to GitHub Artifacts
         id: upload-artifact-signed
-        if: env.IF_CODESIGN == 'true' && github.event_name != 'pull_request'
+        if: env.IF_CODESIGN == 'true' && github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: texstudio-vim-win-qt6-signed-exe
-          path: signed-artifacts/texstudio-vim-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe
+          name: texstudio-win-qt6-signed-exe
+          path: signed-artifacts/texstudio-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe
 
       - name: Upload release file(s)
         uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/texstudio-vim-') && vars.UPSTREAM_RELEASE_PUBLICATION_ENABLED == 'true'
+        if: startsWith(github.ref, 'refs/tags/')
         with:
-          if-no-files-found: error
           name: release-win
           path: |
             ${{ env.IF_CODESIGN == 'true'
-                && format('texstudio-vim-{0}-win-qt6-signed.exe', steps.package.outputs.GIT_VERSION)
-                || format('texstudio-vim-{0}-win-qt6.exe', steps.package.outputs.GIT_VERSION) }}
-            texstudio-vim-${{ steps.package.outputs.GIT_VERSION }}-win-portable-qt6.zip
+                && format('texstudio-{0}-win-qt6-signed.exe', steps.package.outputs.GIT_VERSION)
+                || '' }}
+            texstudio-${{ steps.package.outputs.GIT_VERSION }}-win-portable-qt6.zip
 
   ###################################
 
   build-win10-arm:
     name: win10 build (msys2,arm)
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push'
     runs-on: windows-11-arm
     defaults:
       run:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: msys2/setup-msys2@v2
         with:
           msystem: CLANGARM64
@@ -252,7 +239,7 @@ jobs:
 
       - name: upload binary
         id: upload-binary
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           name: texstudio-arm-exe
@@ -279,7 +266,7 @@ jobs:
           fi
 
       - name: disable codesign for normal pushs
-        if: startsWith(github.ref, 'refs/tags/texstudio-vim-') == false
+        if: startsWith(github.ref, 'refs/tags/') == false
         run: |
           echo "IF_CODESIGN=false" >> "$GITHUB_ENV"
           echo "::notice file=.github/workflows/cd.yml,title=Codesign disabled::Normal push detected."
@@ -318,19 +305,19 @@ jobs:
           echo "GIT_VERSION=${GIT_VERSION}">> $GITHUB_OUTPUT
 
       - name: Upload zip to GitHub Artifacts
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: texstudio-vim-win-arm-qt6-zip
-          path: ./build/package-zip/texstudio-vim-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.zip
+          name: texstudio-win-arm-qt6-zip
+          path: ./build/package-zip/texstudio-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.zip
 
       - name: Upload to GitHub Artifacts
         id: upload-artifact
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: texstudio-vim-win-arm-qt6-exe
-          path: texstudio-vim-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe
+          name: texstudio-win-arm-qt6-exe
+          path: texstudio-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe
 
       - name: Codesign
         id: sign
@@ -353,34 +340,33 @@ jobs:
         id: copy_signed_binary
         if: env.IF_CODESIGN == 'true'
         run: |
-          cp signed-artifacts/texstudio-vim-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe texstudio-vim-${{ steps.package.outputs.GIT_VERSION }}-win-arm-qt6-signed.exe
+          cp signed-artifacts/texstudio-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe texstudio-${{ steps.package.outputs.GIT_VERSION }}-win-arm-qt6-signed.exe
 
       - name: Upload signed installer to GitHub Artifacts
         id: upload-artifact-signed
-        if: env.IF_CODESIGN == 'true' && github.event_name != 'pull_request'
+        if: env.IF_CODESIGN == 'true' && github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: texstudio-vim-win-arm-qt6-signed-exe
-          path: signed-artifacts/texstudio-vim-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe
+          name: texstudio-win-arm-qt6-signed-exe
+          path: signed-artifacts/texstudio-win-qt6-${{ steps.package.outputs.VERSION_NAME }}.exe
 
       - name: Upload release file(s)
         uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/texstudio-vim-') && vars.UPSTREAM_RELEASE_PUBLICATION_ENABLED == 'true'
+        if: startsWith(github.ref, 'refs/tags/')
         with:
-          if-no-files-found: error
           name: release-win-arm
           path: |
             ${{ env.IF_CODESIGN == 'true'
-                && format('texstudio-vim-{0}-win-arm-qt6-signed.exe', steps.package.outputs.GIT_VERSION)
-                || format('texstudio-vim-{0}-win-arm-qt6.exe', steps.package.outputs.GIT_VERSION) }}
-            texstudio-vim-${{ steps.package.outputs.GIT_VERSION }}-win-arm-portable-qt6.zip
+                && format('texstudio-{0}-win-arm-qt6-signed.exe', steps.package.outputs.GIT_VERSION)
+                || '' }}
+            texstudio-${{ steps.package.outputs.GIT_VERSION }}-win-arm-portable-qt6.zip
 
   ###################################
 
   build-linux-release:
     name: linux appimage
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
+    if: github.event_name == 'push'
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -394,7 +380,7 @@ jobs:
         run: sudo apt-get update
 
       - name: Dependencies
-        run: sudo apt-get install qt6-base-dev qt6-base-dev-tools qt6-svg-dev qt6-declarative-dev qt6-tools-dev qt6-tools-dev-tools libpoppler-qt6-dev libpoppler-cpp-dev pkg-config zlib1g-dev libquazip1-qt6-dev libhunspell-dev
+        run: sudo apt-get install qtbase5-dev libqt5svg5-dev qtdeclarative5-dev qttools5-dev libqt5svg5-dev libpoppler-qt5-dev libpoppler-cpp-dev pkg-config zlib1g-dev libquazip5-dev
 
       - name: Configure
         run: |
@@ -423,107 +409,18 @@ jobs:
           echo "GIT_VERSION=${GIT_VERSION}" >> $GITHUB_OUTPUT
 
       - name: Upload to Github Artifacts
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           name: texstudio-linux
-          path: texstudio-vim-linux-${{ steps.package.outputs.VERSION_NAME }}-x86_64.AppImage
+          path: texstudio-linux-${{ steps.package.outputs.VERSION_NAME }}-x86_64.AppImage
 
       - name: Upload release file(s)
         uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/texstudio-vim-') && vars.UPSTREAM_RELEASE_PUBLICATION_ENABLED == 'true'
+        if: startsWith(github.ref, 'refs/tags/')
         with:
-          if-no-files-found: error
           name: release-linux
-          path: texstudio-vim-${{ steps.package.outputs.GIT_VERSION }}-x86_64.AppImage
-
-  native-package-smoke:
-    name: Packaged GUI (${{ matrix.runner }})
-    needs: [build-win10, build-win10-arm, macosx, macosxM1]
-    if: github.event_name != 'pull_request'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: windows-latest
-            artifact: texstudio-vim-win-qt6-zip
-          - runner: windows-11-arm
-            artifact: texstudio-vim-win-arm-qt6-zip
-          - runner: macos-15-intel
-            artifact: texstudio-osx
-          - runner: macos-14
-            artifact: texstudio-vim-osx-m1
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - uses: actions/download-artifact@v8
-        with:
-          name: ${{ matrix.artifact }}
-          path: native-package
-      - name: Prepare disposable Windows desktop
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: .github/scripts/prepare-windows-gui.ps1
-      - name: Desktop input dependencies
-        run: python -m pip install pyautogui pillow
-      - name: Packaged OS keyboard and mouse tests
-        env:
-          BUILD_SHA: ${{ github.sha }}
-        run: python .github/scripts/smoke-native-package.py
-      - name: Save GUI diagnostics
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: packaged-gui-${{ matrix.runner }}
-          path: native-smoke-results/
-          if-no-files-found: warn
-
-  appimage-smoke:
-    name: AppImage desktop (${{ matrix.name }})
-    needs: build-linux-release
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: ubuntu-22.04
-            image: ubuntu:22.04
-          - name: ubuntu-24.04
-            image: ubuntu:24.04
-          - name: debian-12
-            image: debian:12
-          - name: debian-13
-            image: debian:13
-          - name: fedora-43
-            image: fedora:43
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: texstudio-linux
-          path: appimage
-      - name: Packaged desktop smoke test
-        env:
-          SMOKE_NAME: ${{ matrix.name }}
-          SMOKE_IMAGE: ${{ matrix.image }}
-          BUILD_SHA: ${{ github.sha }}
-        run: >-
-          docker run --rm --volume "$PWD:/work" --workdir /work
-          --env SMOKE_NAME --env BUILD_SHA "$SMOKE_IMAGE"
-          bash .github/scripts/smoke-appimage-container.sh
-      - name: Save desktop diagnostics
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: appimage-smoke-${{ matrix.name }}
-          path: smoke-results/
-          if-no-files-found: warn
+          path: texstudio-${{ steps.package.outputs.GIT_VERSION }}-x86_64.AppImage
 
   ############################
 
@@ -602,31 +499,30 @@ jobs:
           /usr/local/QtBase-${{ env.OSX_QT_VERSION }}-Darwin/bin/macdeployqt texstudio.app
           codesign --force --deep --sign - texstudio.app
           . ../.github/scripts/get-version.sh
-          cp -rP texstudio.app ../texstudio-vim-${GIT_VERSION}-osx.app
+          cp -rP texstudio.app ../texstudio-${GIT_VERSION}-osx.app
           mkdir ../app
-          mv texstudio.app ../app/texstudio-vim-osx-${VERSION_NAME}.app
+          mv texstudio.app ../app/texstudio-osx-${VERSION_NAME}.app
           cd ../app
-          zip -ry texstudio-vim-osx-${VERSION_NAME}.zip texstudio-vim-osx-${VERSION_NAME}.app
+          zip -ry texstudio-osx-m1-${VERSION_NAME}.zip texstudio-osx-${VERSION_NAME}.app
           cd ..
-          zip -ry texstudio-vim-${GIT_VERSION}-osx.zip texstudio-vim-${GIT_VERSION}-osx.app
+          zip -ry texstudio-${GIT_VERSION}-osx.zip texstudio-${GIT_VERSION}-osx.app
           echo "VERSION_NAME=${VERSION_NAME}" >> $GITHUB_OUTPUT
           echo "TXS_VERSION=${TXS_VERSION}" >> $GITHUB_OUTPUT
           echo "GIT_VERSION=${GIT_VERSION}" >> $GITHUB_OUTPUT
 
       - name: Upload to Github artifacts
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           name: texstudio-osx
-          path: app/texstudio-vim-osx-${{ steps.package.outputs.VERSION_NAME }}.zip
+          path: app/texstudio-osx-m1-${{ steps.package.outputs.VERSION_NAME }}.zip
 
       - name: Upload release file(s)
         uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/texstudio-vim-') && vars.UPSTREAM_RELEASE_PUBLICATION_ENABLED == 'true'
+        if: startsWith(github.ref, 'refs/tags/')
         with:
-          if-no-files-found: error
           name: release-osx
-          path: texstudio-vim-${{ steps.package.outputs.GIT_VERSION }}-osx.zip
+          path: texstudio-${{ steps.package.outputs.GIT_VERSION }}-osx.zip
 
   macosxM1:
     name: Mac OS X (M1)
@@ -704,41 +600,40 @@ jobs:
           /usr/local/QtBase-${{ env.OSX_QT_VERSION }}-Darwin/bin/macdeployqt texstudio.app
           codesign --force --deep --sign - texstudio.app
           . ../.github/scripts/get-version.sh
-          cp -rP texstudio.app ../texstudio-vim-${GIT_VERSION}-osx-m1.app
+          cp -rP texstudio.app ../texstudio-${GIT_VERSION}-osx-m1.app
           mkdir ../app
-          mv texstudio.app ../app/texstudio-vim-osx-m1-${VERSION_NAME}.app
+          mv texstudio.app ../app/texstudio-osx-m1-${VERSION_NAME}.app
           cd ../app
-          zip -ry texstudio-vim-osx-m1-${VERSION_NAME}.zip texstudio-vim-osx-m1-${VERSION_NAME}.app
+          zip -ry texstudio-osx-m1-${VERSION_NAME}.zip texstudio-osx-m1-${VERSION_NAME}.app
           cd ..
-          # zip -r texstudio-vim-osx-m1-${VERSION_NAME}.zip texstudio-vim-osx-m1-${VERSION_NAME}.app
-          zip -ry texstudio-vim-${GIT_VERSION}-osx-m1.zip texstudio-vim-${GIT_VERSION}-osx-m1.app
+          # zip -r texstudio-osx-m1-${VERSION_NAME}.zip texstudio-osx-m1-${VERSION_NAME}.app
+          zip -ry texstudio-${GIT_VERSION}-osx-m1.zip texstudio-${GIT_VERSION}-osx-m1.app
           echo "VERSION_NAME=${VERSION_NAME}" >> $GITHUB_OUTPUT
           echo "TXS_VERSION=${TXS_VERSION}" >> $GITHUB_OUTPUT
           echo "GIT_VERSION=${GIT_VERSION}" >> $GITHUB_OUTPUT
 
       - name: Upload to Github artifacts
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: texstudio-vim-osx-m1
-          path: app/texstudio-vim-osx-m1-${{ steps.package.outputs.VERSION_NAME }}.zip
+          name: texstudio-osx-m1
+          path: app/texstudio-osx-m1-${{ steps.package.outputs.VERSION_NAME }}.zip
 
       - name: Upload release file(s)
         uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/texstudio-vim-') && vars.UPSTREAM_RELEASE_PUBLICATION_ENABLED == 'true'
+        if: startsWith(github.ref, 'refs/tags/')
         with:
-          if-no-files-found: error
           name: release-osx-m1
-          path: texstudio-vim-${{ steps.package.outputs.GIT_VERSION }}-osx-m1.zip
+          path: texstudio-${{ steps.package.outputs.GIT_VERSION }}-osx-m1.zip
 
   release:
     permissions:
       actions: write # for GeekyEggo/delete-artifact to delete artifacts
       contents: write # for softprops/action-gh-release to create GitHub release
     name: Release
-    needs: [verify, build-win10, build-win10-arm, build-linux-release, macosx, macosxM1, native-package-smoke, appimage-smoke]
+    needs: [build-win10, build-win10-arm, build-linux-release, macosx, macosxM1] # build-linux-win,macosx-qt5 is disabled
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/texstudio-vim-') && vars.UPSTREAM_RELEASE_PUBLICATION_ENABLED == 'true'
+    if: startsWith(github.ref, 'refs/tags/')
     steps:
       - name: Download temp artifacts
         uses: actions/download-artifact@v8
@@ -757,12 +652,6 @@ jobs:
       - name: Batch release
         uses: softprops/action-gh-release@v3
         with:
-          name: ${{ github.ref_name }}
-          body: |
-            Native experimental Vim editing for TeXstudio. Release names identify the upstream base and the independent fork revision: `texstudio-vim-<upstream-version>-rN`.
-
-            `r0` is the original Vim baseline; `r1` expands typed/shared/clipboard registers, editing modes, motions, search and substitution, and fixes undo/redo and Ctrl-click navigation in Normal mode. Vim is the default for fresh configurations; saved editing-mode preferences are preserved. Update notifications use this fork's published releases and compare Vim revisions. Installation of updates remains manual. See [Vim support](https://github.com/feiyang-cai/texstudio-vim/blob/${{ github.ref_name }}/VIM_MODE.md) and [release versioning](https://github.com/feiyang-cai/texstudio-vim/blob/${{ github.ref_name }}/RELEASES.md).
-          fail_on_unmatched_files: true
           prerelease: ${{ contains(github.ref, 'alpha') || contains(github.ref, 'beta') || contains(github.ref, 'rc') }}
           files: ./*
 

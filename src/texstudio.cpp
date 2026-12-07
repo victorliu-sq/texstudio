@@ -553,8 +553,6 @@ void Texstudio::startupCompleted()
 		buildManager.checkLatexConfiguration(noWarnAgain);
 		configManager.checkLatexConfiguration = !noWarnAgain;
 	}
-    connect(UpdateChecker::instance(), &UpdateChecker::updateStatus, this,
-            [this](const QString &message) { statusBar()->showMessage(message, 15000); });
 	UpdateChecker::instance()->autoCheck();
 	// package reading (at least with Miktex) apparently slows down the startup
 	// the first rendering of lines in QDocumentPrivate::draw() gets very slow
@@ -1547,7 +1545,7 @@ void Texstudio::setupMenus()
     newManagedAction(menu, "checklt", tr("Check LanguageTool"), SLOT(checkLanguageTool()));
     newManagedAction(menu, "showsettings", tr("Show settings"), SLOT(showSettings()));
 	newManagedAction(menu, "bugreport", tr("Bugs Report/Feature Request"), SLOT(openBugsAndFeatures()));
-	newManagedAction(menu, "appinfo", tr("About texstudio-vim..."), SLOT(helpAbout()), 0, APPICON)->setMenuRole(QAction::AboutRole);
+	newManagedAction(menu, "appinfo", tr("About TeXstudio..."), SLOT(helpAbout()), 0, APPICON)->setMenuRole(QAction::AboutRole);
 
 	//additional elements for development
 
@@ -12791,7 +12789,7 @@ void Texstudio::colorSchemeChanged(Qt::ColorScheme colorScheme)
  * \brief open webpage with txs issue submit
  */
 void Texstudio::openBugsAndFeatures() {
-	QDesktopServices::openUrl(QUrl("https://github.com/feiyang-cai/texstudio-vim/issues"));
+	QDesktopServices::openUrl(QUrl("https://github.com/texstudio-org/texstudio/issues/"));
 }
 /*!
  * \brief manipulate QMainWindowTabBar which contains the tabbed QDockWidget to only show icons

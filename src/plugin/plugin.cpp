@@ -5,6 +5,7 @@
 #include "plugin/filespanel.h"
 #include "plugin/pdfviewer.h"
 #include "plugin/shortcuts.h"
+#include "configmanager.h"
 #include "texstudio.h"
 
 #include <QCoreApplication>
@@ -19,6 +20,10 @@ TxsPlugin::TxsPlugin(Texstudio *window)
 	// behaviour and must not start builds.
 	if (QCoreApplication::arguments().contains(QStringLiteral("--auto-tests")))
 		return;
+
+	// This build carries local changes; an update prompt would lead to a
+	// stock TeXstudio that lacks them.
+	txs->configManager.autoUpdateCheck = false;
 
 	installShortcuts(this);
 	new FilesPanel(this);
