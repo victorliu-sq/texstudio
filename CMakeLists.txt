@@ -72,6 +72,7 @@ message(STATUS "building for Qt ${QT_VERSION_MAJOR}")
 
 # Source
 add_subdirectory(src)
+add_subdirectory(src/plugin) # local additions
 
 # qtsingleapplication
 add_subdirectory(src/qtsingleapplication)

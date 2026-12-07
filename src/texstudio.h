@@ -66,7 +66,7 @@ class GrammarCheck;
 class FileSelector;
 class LatexReference;
 class SymbolListModel;
-class TxsCustom;
+class TxsPlugin;
 class SymbolWidget;
 class StructureTreeView;
 
@@ -78,7 +78,7 @@ Q_DECLARE_METATYPE(std::set<QString>)
 class Texstudio : public QMainWindow
 {
 	Q_OBJECT
-	friend class TxsCustom; // local additions, see src/custom
+	friend class TxsPlugin; // local additions, see src/plugin
 
 public:
     Texstudio(QWidget *parent = nullptr, Qt::WindowFlags flags = Qt::WindowFlags(), QSplashScreen *splash = nullptr);

@@ -93,7 +93,7 @@
 #include "PDFDocument_config.h"
 #include <set>
 #include <QStyleHints>
-#include "custom/txscustom.h"
+#include "plugin/plugin.h"
 #include <QtConcurrentMap>
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -511,7 +511,7 @@ Texstudio::Texstudio(QWidget *parent, Qt::WindowFlags flags, QSplashScreen *spla
     config->setValue("texmaker/startupCompletion","complete");
     config->sync();
 	splashscreen = nullptr;
-    new TxsCustom(this); // local additions, see src/custom
+    new TxsPlugin(this); // local additions, see src/plugin
 }
 /*!
  * \brief destructor
@@ -2149,8 +2149,8 @@ void Texstudio::configureNewEditorView(LatexEditorView *edit)
 
         if (command == QLatin1String("w")) {
             fileSave(false, edit->editor);
-            if (auto *custom = findChild<TxsCustom *>())
-                custom->afterUserSave();
+            if (auto *plugin = findChild<TxsPlugin *>())
+                plugin->afterUserSave();
             return;
         }
 

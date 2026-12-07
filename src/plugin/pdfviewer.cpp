@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "plugin/pdfviewer.h"
+
+#include "configmanager.h"
+#include "plugin/plugin.h"
+#ifndef NO_POPPLER_PREVIEW
+#include "pdfviewer/PDFDocument.h"
+#endif
+
+#include <QAction>
+#include <QApplication>
+#include <QMouseEvent>
+#include <QToolBar>
+#include <QToolButton>
+
+namespace {
+const int textSelectionTool = 3; // kSelectText in PDFDocument.cpp
+}
+
+PdfViewerTweaks::PdfViewerTweaks(TxsPlugin *plugin)
+	: QObject(plugin)
+{
+	plugin->config().useEscForClosingEmbeddedViewer = false;
+	qApp->installEventFilter(this);
+}
+
+bool PdfViewerTweaks::eventFilter(QObject *watched, QEvent *event)
+{
+#ifndef NO_POPPLER_PREVIEW
+	if (event->type() == QEvent::Show) {
+		if (auto *viewer = qobject_cast<PDFDocument *>(watched))
+			customizeViewer(viewer);
+	} else if (event->type() == QEvent::MouseButtonDblClick) {
+		auto *page = qobject_cast<PDFWidget *>(watched);
+		auto *mouse = static_cast<QMouseEvent *>(event);
+		if (page && mouse->button() == Qt::LeftButton) {
+			page->syncWindowClick(mouse->pos(), true);
+			return true;
+		}
+	}
+#endif
+	return QObject::eventFilter(watched, event);
+}
+
+void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
+{
+#ifndef NO_POPPLER_PREVIEW
+	auto *toolBar = viewer->findChild<QToolBar *>(QStringLiteral("toolBar"));
+	if (!toolBar)
+		return;
+	QAction *build = nullptr;
+	const QList<QAction *> actions = toolBar->actions();
+	for (QAction *action : actions) {
+		if (action->objectName().endsWith(QLatin1String("/build")))
+			build = action;
+	}
+	if (!build)
+		return;
+	// The viewer hides its build button every time it becomes embedded.
+	build->setVisible(true);
+
+	if (viewer->property("txsPluginCustomized").toBool())
+		return;
+	viewer->setProperty("txsPluginCustomized", true);
+
+	build->setIconText(tr("Recompile"));
+	build->setToolTip(tr("Recompile and refresh the preview"));
+	if (auto *button = qobject_cast<QToolButton *>(toolBar->widgetForAction(build))) {
+		button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+		button->setStyleSheet(QStringLiteral(
+		    "QToolButton { background-color: #098842; color: white; font-weight: bold;"
+		    " border-radius: 4px; padding: 3px 12px; margin: 2px 4px; }"
+		    "QToolButton:hover { background-color: #0a9c4c; }"
+		    "QToolButton:pressed { background-color: #077236; }"
+		    "QToolButton:disabled { background-color: #5a5a5a; color: #c0c0c0; }"));
+	}
+	if (viewer->widget())
+		viewer->widget()->setTool(textSelectionTool);
+#else
+	Q_UNUSED(viewer)
+#endif
+}
