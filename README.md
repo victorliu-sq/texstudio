@@ -30,6 +30,7 @@ and tested on macOS only. The original TeXstudio README follows below.
 | `Cmd+S`, or `:w` | Builds and shows the PDF, if the text changed since the last build |
 | Click the green **Recompile** button in the PDF toolbar | Builds and refreshes the preview |
 | `Cmd+Return` in the source | Jumps to that place in the PDF |
+| `Cmd+/` | Comments or uncomments the current line, or the selected lines |
 | Double click in the PDF | Jumps to that line in the source |
 | `Esc` | No longer closes the PDF preview |
 
@@ -63,6 +64,7 @@ Vim mode is on by default. The full list of supported commands is in
 | `gg` in Visual mode | Extends the selection to the start of the file |
 | `Ctrl+C`, `Ctrl+[` | Cancel like `Esc`: leave Insert or Visual mode, drop a pending operator, close the `/` `?` `:` prompt |
 | `Esc` or `Ctrl+C` in Normal mode | Also clears the search highlight, like `:noh` |
+| `Ctrl+A` / `Ctrl+X` | Add to or subtract from the number under the cursor or the next one on the line; takes a count, handles negative numbers, keeps zero padding, repeats with `.` |
 | `x` in Visual mode | Deletes the selection, like `d` |
 | `y` `d` `x` `c` | Use the system clipboard, so the text can be pasted in other applications |
 | `p` | Pastes the system clipboard, including text copied elsewhere |
@@ -113,7 +115,7 @@ with `python3 src/plugin/vim/run-tests.py <path to the texstudio executable>`.
 | `src/plugin/rootfinder.*` | Finding the main file of a chapter |
 | `src/plugin/pdfviewer.*` | Recompile button, double click to source, default tool |
 | `src/plugin/filespanel.*` | The Files panel keys |
-| `src/plugin/shortcuts.*` | `Cmd+Return` |
+| `src/plugin/shortcuts.*` | `Cmd+Return`, `Cmd+/` |
 | `src/plugin/vim/` | Vim key handling and registers |
 
 Upstream files are changed in two ways only: a few lines that create the

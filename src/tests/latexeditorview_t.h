@@ -37,6 +37,7 @@ class LatexEditorViewTest: public QObject{
         void vimInsertEscape();
         void vimVisualLineStaysOnCurrentLine();
         void vimArrowKeys();
+        void vimNumberKeys();
         void vimVisualBlockCtrlV();
         void vimVisualBlockDeleteAffectsAllRows();
         void vimVisualBlockInsertAtStart();

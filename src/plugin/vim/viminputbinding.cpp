@@ -29,6 +29,25 @@ bool isVimCancelChord(const QKeyEvent *event)
     return event->key() == Qt::Key_BracketLeft && (event->modifiers() & Qt::ControlModifier);
 #endif
 }
+
+// Ctrl-A and Ctrl-X add to and subtract from the number under or after the
+// cursor. Returns +1, -1, or 0 when the event is neither.
+int vimNumberChordSign(const QKeyEvent *event)
+{
+    if (!event || (event->key() != Qt::Key_A && event->key() != Qt::Key_X))
+        return 0;
+    if (event->modifiers() & (Qt::AltModifier | Qt::ShiftModifier))
+        return 0;
+#ifdef Q_OS_MAC
+    // Physical Control only: Command-A and Command-X stay Select All and Cut.
+    if (!(event->modifiers() & Qt::MetaModifier) || (event->modifiers() & Qt::ControlModifier))
+        return 0;
+#else
+    if (!(event->modifiers() & Qt::ControlModifier) || (event->modifiers() & Qt::MetaModifier))
+        return 0;
+#endif
+    return event->key() == Qt::Key_A ? 1 : -1;
+}
 bool isModifierKey(const QKeyEvent *event)
 {
     return event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control
@@ -420,6 +439,12 @@ public:
             editor->redo();
             return true;
         }
+        if (m_mode == VimMode::Normal && vimNumberChordSign(event) != 0) {
+            const int amount = consumeCountOrOne() * vimNumberChordSign(event);
+            clearPending(editor);
+            addToNumber(editor, amount);
+            return true;
+        }
         if (isMacPasteShortcut(event)) {
             clearPending(editor);
             m_selectedRegister = QLatin1Char('+');
@@ -594,6 +619,9 @@ public:
         if (!event) return false;
         if (isVimCancelChord(event)) return true;
         if (m_mode == VimMode::Normal && isVimRedoShortcut(event))
+            return true;
+        // Otherwise Ctrl-A and Ctrl-X are Select All and Cut outside macOS.
+        if (m_mode == VimMode::Normal && vimNumberChordSign(event) != 0)
             return true;
 #ifdef Q_OS_MAC
         // Keep Command-V away from the Edit > Paste action so it pastes the Vim way.
@@ -1941,6 +1969,55 @@ private:
         normalizeNormalCursor(editor);
         m_repeatAction = [this, count, ch]() {
             replaceCharacters(m_view->editor, count, ch);
+        };
+    }
+
+    // Ctrl-A / Ctrl-X: change the decimal number under the cursor, or the next
+    // one on the line, by amount. A minus sign belongs to the number unless it
+    // follows a letter or digit, so the 12 in "10-12" and "fig-12" counts up.
+    void addToNumber(QEditor *editor, int amount)
+    {
+        QDocumentCursor cursor = editor->cursor();
+        const QString text = cursor.line().text();
+        int column = qMin(cursor.columnNumber(), text.length());
+        // Step back to the start of a number the cursor is already inside.
+        while (column > 0 && column < text.length() && text.at(column).isDigit() && text.at(column - 1).isDigit())
+            --column;
+        int start = column;
+        while (start < text.length() && !text.at(start).isDigit())
+            ++start;
+        if (start >= text.length())
+            return;
+        int end = start;
+        while (end < text.length() && text.at(end).isDigit())
+            ++end;
+        const QString digits = text.mid(start, end - start);
+        bool ok = false;
+        qlonglong value = digits.toLongLong(&ok);
+        if (!ok)
+            return;
+        const bool negative = start > 0 && text.at(start - 1) == QLatin1Char('-')
+                              && (start == 1 || !text.at(start - 2).isLetterOrNumber());
+        if (negative) {
+            value = -value;
+            --start;
+        }
+        value += amount;
+        QString replacement = QString::number(qAbs(value));
+        // Keep the width of a zero-padded number such as 007.
+        if (digits.length() > 1 && digits.startsWith(QLatin1Char('0')))
+            replacement = replacement.rightJustified(digits.length(), QLatin1Char('0'));
+        if (value < 0)
+            replacement.prepend(QLatin1Char('-'));
+
+        cursor.moveTo(cursor.lineNumber(), start);
+        cursor.movePosition(end - start, QDocumentCursor::NextCharacter, QDocumentCursor::KeepAnchor);
+        cursor.replaceSelectedText(replacement);
+        cursor.moveTo(cursor.lineNumber(), start + replacement.length() - 1);
+        editor->setCursor(cursor);
+        normalizeNormalCursor(editor);
+        m_repeatAction = [this, amount]() {
+            addToNumber(m_view->editor, amount);
         };
     }
 

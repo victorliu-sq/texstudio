@@ -844,6 +844,58 @@ void LatexEditorViewTest::vimArrowKeys()
     edView->updateSettings();
 }
 
+void LatexEditorViewTest::vimNumberKeys()
+{
+    if (skipVimUiTestInQuickRuns())
+        return;
+
+    const int oldMode = edView->getConfig()->editingMode;
+    edView->getConfig()->editingMode = LatexEditorViewConfig::VimEditing;
+    edView->updateSettings();
+
+#ifdef Q_OS_MAC
+    const Qt::KeyboardModifier control = Qt::MetaModifier;
+#else
+    const Qt::KeyboardModifier control = Qt::ControlModifier;
+#endif
+
+    edView->editor->setText("width 9 and -1 in 10-12, page 007", false);
+    edView->editor->setFocus();
+
+    // From before the number: jumps to it, and the cursor ends on its last digit.
+    edView->editor->setCursorPosition(0, 0, false);
+    QTest::keyClick(edView->editor, Qt::Key_A, control);
+    QEQUAL(edView->editor->text(), QString("width 10 and -1 in 10-12, page 007"));
+    QEQUAL(edView->editor->cursor().columnNumber(), 7);
+    // Inside the number, with a count.
+    QTest::keyClicks(edView->editor, "5");
+    QTest::keyClick(edView->editor, Qt::Key_X, control);
+    QEQUAL(edView->editor->text(), QString("width 5 and -1 in 10-12, page 007"));
+    // Negative numbers, through zero and back.
+    edView->editor->setCursorPosition(0, 12, false);
+    QTest::keyClick(edView->editor, Qt::Key_X, control);
+    QEQUAL(edView->editor->text(), QString("width 5 and -2 in 10-12, page 007"));
+    QTest::keyClicks(edView->editor, "3");
+    QTest::keyClick(edView->editor, Qt::Key_A, control);
+    QEQUAL(edView->editor->text(), QString("width 5 and 1 in 10-12, page 007"));
+    QTest::keyClicks(edView->editor, "2");
+    QTest::keyClick(edView->editor, Qt::Key_X, control);
+    QEQUAL(edView->editor->text(), QString("width 5 and -1 in 10-12, page 007"));
+    // A hyphen after a digit is a range, not a sign; . repeats.
+    edView->editor->setCursorPosition(0, 22, false);
+    QTest::keyClick(edView->editor, Qt::Key_A, control);
+    QTest::keyClicks(edView->editor, ".");
+    QEQUAL(edView->editor->text(), QString("width 5 and -1 in 10-14, page 007"));
+    // Zero padding is kept.
+    edView->editor->setCursorPosition(0, 25, false);
+    QTest::keyClick(edView->editor, Qt::Key_A, control);
+    QEQUAL(edView->editor->text(), QString("width 5 and -1 in 10-14, page 008"));
+    QEQUAL(edView->editor->inputModeLabel(), QString("NORMAL"));
+
+    edView->getConfig()->editingMode = oldMode;
+    edView->updateSettings();
+}
+
 void LatexEditorViewTest::vimVisualBlockCtrlV()
 {
     if (skipVimUiTestInQuickRuns())

@@ -16,6 +16,19 @@ void installShortcuts(TxsPlugin *plugin)
 		}
 		view->setShortcuts(shortcuts);
 	}
+
+	// Cmd+/ comments and uncomments the current line or the selected lines.
+	const QKeySequence slash(Qt::CTRL | Qt::Key_Slash);
+	releaseShortcut(plugin, slash);
+	const QList<QAction *> actions = plugin->window()->findChildren<QAction *>();
+	for (QAction *action : actions) {
+		if (!action->objectName().endsWith(QLatin1String("/togglecomment")))
+			continue;
+		QList<QKeySequence> shortcuts = action->shortcuts();
+		shortcuts << slash;
+		action->setShortcuts(shortcuts);
+		break;
+	}
 }
 
 void releaseShortcut(TxsPlugin *plugin, const QKeySequence &sequence)
