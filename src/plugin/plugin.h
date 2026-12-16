@@ -9,6 +9,7 @@ class BuildManager;
 class BuildOnSave;
 class ConfigManager;
 class Editors;
+class LatexDocument;
 class LatexDocuments;
 class LatexEditorView;
 class QAction;
@@ -27,10 +28,10 @@ class Texstudio;
  * only through the accessors below, so this class is the single place that
  * depends on Texstudio's private members.
  *
- *  - buildonsave: build and view on save and at start-up
+ *  - buildonsave: build and view on save and at start-up, one fixed main file
  *  - rootfinder:  find the main file of a chapter opened on its own
  *  - pdfviewer:   Recompile button, double click to source, default tool
- *  - filespanel:  Command-Shift-E, type to find, Return, Escape
+ *  - filespanel:  Command-Shift-E, type to find, Return, Escape, file menu
  *  - shortcuts:   Command-Return to view, shortcut helpers
  *  - vim/:        the Vim key handling and registers
  */
@@ -56,6 +57,13 @@ public:
 	QDockWidget *filesDock() const;
 	QAction *sidePanelAction() const;
 	QAction *managedAction(const QString &id) const;
+
+	//! The main file every build compiles, or nullptr while none is fixed.
+	LatexDocument *mainDocument() const;
+	void setMainDocument(LatexDocument *document) const;
+	LatexEditorView *editorViewForFile(const QString &fileName) const;
+	void closeEditor(LatexEditorView *view) const;
+	void buildNow() const;
 
 	void focusEditor() const;
 	void openFromFiles(const QModelIndex &index) const;

@@ -6,6 +6,8 @@
 #include "plugin/pdfviewer.h"
 #include "plugin/shortcuts.h"
 #include "configmanager.h"
+#include "editors.h"
+#include "latexdocument.h"
 #include "texstudio.h"
 
 #include <QCoreApplication>
@@ -47,6 +49,16 @@ QFileSystemModel *TxsPlugin::filesModel() const { return txs->fileExplorerModel;
 QDockWidget *TxsPlugin::filesDock() const { return txs->fileExplorerDockWidget; }
 QAction *TxsPlugin::sidePanelAction() const { return txs->m_toggleDocksAction; }
 QAction *TxsPlugin::managedAction(const QString &id) const { return txs->configManager.getManagedAction(id); }
+
+LatexDocument *TxsPlugin::mainDocument() const { return txs->documents.masterDocument; }
+void TxsPlugin::setMainDocument(LatexDocument *document) const { txs->setExplicitRootDocument(document); }
+LatexEditorView *TxsPlugin::editorViewForFile(const QString &fileName) const { return txs->getEditorViewFromFileName(fileName); }
+void TxsPlugin::closeEditor(LatexEditorView *view) const { txs->editors->requestCloseEditor(view); }
+void TxsPlugin::buildNow() const
+{
+	if (buildOnSave)
+		buildOnSave->buildAndView(false);
+}
 
 void TxsPlugin::focusEditor() const { txs->focusEditor(); }
 void TxsPlugin::openFromFiles(const QModelIndex &index) const { txs->openFromExplorer(index); }
