@@ -6,7 +6,10 @@
 #include <QObject>
 #include <QString>
 
+#include <QStringList>
+
 class QKeyEvent;
+class QPoint;
 class TxsPlugin;
 
 /*!
@@ -20,6 +23,10 @@ class TxsPlugin;
  *    forgotten after a second. Return opens a file or folds a folder,
  *    Escape returns to the editor.
  *  - The side panel starts on the Files tab.
+ *  - Several rows can be selected with Shift and Command. The context menu
+ *    opens, renames (F2), creates and trashes (Command-Backspace) files and
+ *    folders, reveals them in the file manager, and makes a TeX file the
+ *    main file that builds compile.
  */
 class FilesPanel : public QObject
 {
@@ -34,6 +41,15 @@ protected:
 private:
 	void focusOrClose();
 	bool keyPress(QKeyEvent *event);
+	void showMenu(const QPoint &position);
+	QStringList selectedPaths() const;
+	QString folderForNewEntry() const;
+	void openSelected();
+	void renameSelected();
+	void trashSelected();
+	void createEntry(bool folder);
+	void setAsMainFile(const QString &fileName);
+	void selectPath(const QString &path);
 
 	TxsPlugin *plugin;
 	QString searchText;

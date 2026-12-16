@@ -28,13 +28,16 @@ and tested on macOS only. The original TeXstudio README follows below.
 | Open the application | The document is built and the PDF opens beside the source |
 | Open a chapter without its main file | The main file (the one with `\documentclass` that includes it) is found and loaded, so the chapter builds |
 | `Cmd+S`, or `:w` | Builds and shows the PDF, if the text changed since the last build |
+| Build for the first time | That main file becomes the fixed main file: every later build compiles it, whichever file is in front. Saving a file outside its folder builds nothing |
+| Right-click a TeX file in Files, **Set as Main File** | Switches the fixed main file and builds it. It is remembered with the session |
 | Click the green **Recompile** button in the PDF toolbar | Builds and refreshes the preview |
 | `Cmd+Return` in the source | Jumps to that place in the PDF |
 | `Cmd+/` | Comments or uncomments the current line, or the selected lines |
 | Double click in the PDF | Jumps to that line in the source |
 | `Esc` | No longer closes the PDF preview |
 
-The PDF preview starts with the text selection tool rather than the magnifier.
+The PDF preview starts with the text selection tool rather than the magnifier,
+and its wheel scrolls three times as far as in stock TeXstudio.
 
 ## Files panel
 
@@ -47,6 +50,12 @@ The PDF preview starts with the text selection tool rather than the magnifier.
 | Typing letters | Jumps to the next visible entry whose name contains them; names starting with them win. Forgotten after one second |
 | `Return` | Opens the file, or folds the folder |
 | `Esc` | Returns to the editor, leaving the panel open |
+| `Shift`+click, `Shift`+`Up`/`Down`, `Cmd`+click | Select several entries |
+| `F2` | Rename the selected entry; an open file is reopened under its new name |
+| `Cmd+Backspace` | Move the selected entries to the Trash, after asking |
+| Right click | Open, Set as Main File, New File, New Folder, Rename, Move to Trash, Show in File Manager, Copy Path, Insert filename |
+
+Renaming a file does not update the `\input` lines that mention it.
 
 `Cmd+Shift+E` used to insert `\emph{}`; that shortcut is gone.
 
@@ -113,8 +122,8 @@ with `python3 src/plugin/vim/run-tests.py <path to the texstudio executable>`.
 | `src/plugin/plugin.*` | Entry point; the only code that reaches into the main window |
 | `src/plugin/buildonsave.*` | Build on save and at start-up |
 | `src/plugin/rootfinder.*` | Finding the main file of a chapter |
-| `src/plugin/pdfviewer.*` | Recompile button, double click to source, default tool |
-| `src/plugin/filespanel.*` | The Files panel keys |
+| `src/plugin/pdfviewer.*` | Recompile button, double click to source, default tool, wheel speed |
+| `src/plugin/filespanel.*` | The Files panel keys and its file menu |
 | `src/plugin/shortcuts.*` | `Cmd+Return`, `Cmd+/` |
 | `src/plugin/vim/` | Vim key handling and registers |
 
