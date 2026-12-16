@@ -12,6 +12,7 @@
 #include <QApplication>
 #include <QMouseEvent>
 #include <QScrollBar>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 
@@ -25,6 +26,19 @@ PdfViewerTweaks::PdfViewerTweaks(TxsPlugin *plugin)
 {
 	plugin->config().useEscForClosingEmbeddedViewer = false;
 	qApp->installEventFilter(this);
+	// A viewer restored with the session is already on screen by now, so its
+	// Show event went by before the filter above was installed.
+	for (int delay : {0, 2000})
+		QTimer::singleShot(delay, this, &PdfViewerTweaks::customizeOpenViewers);
+}
+
+void PdfViewerTweaks::customizeOpenViewers()
+{
+#ifndef NO_POPPLER_PREVIEW
+	const QList<PDFDocument *> viewers = PDFDocument::documentList();
+	for (PDFDocument *viewer : viewers)
+		customizeViewer(viewer);
+#endif
 }
 
 bool PdfViewerTweaks::eventFilter(QObject *watched, QEvent *event)
