@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "plugin/plugin.h"
 
+#include "plugin/autoreload.h"
 #include "plugin/buildonsave.h"
 #include "plugin/filespanel.h"
 #include "plugin/pdfviewer.h"
@@ -28,6 +29,7 @@ TxsPlugin::TxsPlugin(Texstudio *window)
 	txs->configManager.autoUpdateCheck = false;
 
 	installShortcuts(this);
+	enableAutoReload(this);
 	new FilesPanel(this);
 	new PdfViewerTweaks(this);
 	buildOnSave = new BuildOnSave(this);
