@@ -47,6 +47,7 @@ private:
 	void openSelected();
 	void renameSelected();
 	void trashSelected();
+	void copySelectedPaths();
 	void createEntry(bool folder);
 	void setAsMainFile(const QString &fileName);
 	void selectPath(const QString &path);

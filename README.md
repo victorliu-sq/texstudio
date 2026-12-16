@@ -53,6 +53,7 @@ and its wheel scrolls three times as far as in stock TeXstudio.
 | `Shift`+click, `Shift`+`Up`/`Down`, `Cmd`+click | Select several entries |
 | `F2` | Rename the selected entry; an open file is reopened under its new name |
 | `Cmd+Backspace` | Move the selected entries to the Trash, after asking |
+| `Option+Cmd+C` | Copy the full paths of the selected entries, one per line |
 | Right click | Open, Set as Main File, New File, New Folder, Rename, Move to Trash, Show in File Manager, Copy Path, Insert filename |
 
 Renaming a file does not update the `\input` lines that mention it.

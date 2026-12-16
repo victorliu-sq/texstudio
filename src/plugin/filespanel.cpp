@@ -84,6 +84,8 @@ void FilesPanel::focusOrClose()
 	});
 }
 
+static bool isCopyPathChord(const QKeyEvent *event);
+
 bool FilesPanel::keyPress(QKeyEvent *event)
 {
 	QTreeView *view = plugin->filesView();
@@ -98,6 +100,10 @@ bool FilesPanel::keyPress(QKeyEvent *event)
 	}
 	if (event->key() == Qt::Key_Backspace && (event->modifiers() & Qt::ControlModifier)) {
 		trashSelected();
+		return true;
+	}
+	if (isCopyPathChord(event)) {
+		copySelectedPaths();
 		return true;
 	}
 	if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
@@ -154,6 +160,32 @@ bool FilesPanel::keyPress(QKeyEvent *event)
 		view->scrollTo(match);
 	}
 	return true;
+}
+
+//! Option+Cmd+C (Ctrl+Alt+C elsewhere). With Option held macOS may report
+//! the key as the character it types, so the physical key counts as well.
+static bool isCopyPathChord(const QKeyEvent *event)
+{
+	const Qt::KeyboardModifiers wanted = Qt::ControlModifier | Qt::AltModifier;
+	if ((event->modifiers() & (wanted | Qt::ShiftModifier | Qt::MetaModifier)) != wanted)
+		return false;
+	if (event->key() == Qt::Key_C)
+		return true;
+#ifdef Q_OS_MAC
+	return event->nativeVirtualKey() == 8; // kVK_ANSI_C
+#else
+	return false;
+#endif
+}
+
+void FilesPanel::copySelectedPaths()
+{
+	const QStringList paths = selectedPaths();
+	if (paths.isEmpty())
+		return;
+	QApplication::clipboard()->setText(paths.join(QLatin1Char('\n')));
+	plugin->showStatusMessage(paths.size() == 1 ? tr("Copied path: %1").arg(paths.first())
+	                                            : tr("Copied %1 paths").arg(paths.size()), 3000);
 }
 
 QStringList FilesPanel::selectedPaths() const
@@ -227,9 +259,8 @@ void FilesPanel::showMenu(const QPoint &position)
 #endif
 	});
 	reveal->setEnabled(!paths.isEmpty());
-	QAction *copyPath = menu.addAction(tr("Copy Path"), this, [paths] {
-		QApplication::clipboard()->setText(paths.join(QLatin1Char('\n')));
-	});
+	QAction *copyPath = menu.addAction(tr("Copy Path"), this, &FilesPanel::copySelectedPaths);
+	copyPath->setShortcut(Qt::CTRL | Qt::ALT | Qt::Key_C);
 	copyPath->setEnabled(!paths.isEmpty());
 	// TeXstudio's own entries, such as Insert filename.
 	if (!view->actions().isEmpty()) {
@@ -374,7 +405,8 @@ bool FilesPanel::eventFilter(QObject *watched, QEvent *event)
 		// Escape is also the shortcut of TeXstudio's "close element" action;
 		// claim it here so that it arrives as an ordinary key press.
 		if (event->type() == QEvent::ShortcutOverride
-		        && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
+		        && (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape
+		            || isCopyPathChord(static_cast<QKeyEvent *>(event)))) {
 			event->accept();
 			return true;
 		}
