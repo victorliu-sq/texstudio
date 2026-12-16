@@ -3,7 +3,6 @@
 #define Header_TxsPlugin_BuildOnSave
 
 #include <QByteArray>
-#include <QHash>
 #include <QObject>
 #include <QString>
 
@@ -34,14 +33,13 @@ public:
 public slots:
 	void afterUserSave();
 
-	bool buildAndView(bool onlyIfChanged);
+	bool buildAndView();
 
 private:
 	void buildWhenReady(int attemptsLeft);
 	bool fixMainFile(const QString &fileName);
 
 	TxsPlugin *plugin;
-	QHash<QString, QByteArray> builtText; ///< file name -> hash of the text last built
 };
 
 #endif

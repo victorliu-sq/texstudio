@@ -57,7 +57,7 @@ void TxsPlugin::closeEditor(LatexEditorView *view) const { txs->editors->request
 void TxsPlugin::buildNow() const
 {
 	if (buildOnSave)
-		buildOnSave->buildAndView(false);
+		buildOnSave->buildAndView();
 }
 
 void TxsPlugin::focusEditor() const { txs->focusEditor(); }

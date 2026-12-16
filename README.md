@@ -27,7 +27,7 @@ and tested on macOS only. The original TeXstudio README follows below.
 | --- | --- |
 | Open the application | The document is built and the PDF opens beside the source |
 | Open a chapter without its main file | The main file (the one with `\documentclass` that includes it) is found and loaded, so the chapter builds |
-| `Cmd+S`, or `:w` | Builds and shows the PDF, if the text changed since the last build |
+| `Cmd+S`, or `:w` | Builds and shows the PDF, whether or not the text changed |
 | Build for the first time | That main file becomes the fixed main file: every later build compiles it, whichever file is in front. Saving a file outside its folder builds nothing |
 | Right-click a TeX file in Files, **Set as Main File** | Switches the fixed main file and builds it. It is remembered with the session |
 | Click the green **Recompile** button in the PDF toolbar | Builds and refreshes the preview |

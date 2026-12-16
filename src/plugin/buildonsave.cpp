@@ -7,12 +7,8 @@
 #include "plugin/plugin.h"
 #include "plugin/rootfinder.h"
 #include "qeditor.h"
-#ifndef NO_POPPLER_PREVIEW
-#include "pdfviewer/PDFDocument.h"
-#endif
 
 #include <QAction>
-#include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QTimer>
@@ -30,14 +26,14 @@ BuildOnSave::BuildOnSave(TxsPlugin *host)
 
 void BuildOnSave::afterUserSave()
 {
-	buildAndView(true);
+	buildAndView();
 }
 
 void BuildOnSave::buildWhenReady(int attemptsLeft)
 {
 	// While a session is still loading, the main file of a chapter is not
 	// known yet; try again instead of building the chapter on its own.
-	if (buildAndView(false) || attemptsLeft <= 0)
+	if (buildAndView() || attemptsLeft <= 0)
 		return;
 	QTimer::singleShot(1000, this, [this, attemptsLeft] { buildWhenReady(attemptsLeft - 1); });
 }
@@ -70,9 +66,9 @@ bool BuildOnSave::fixMainFile(const QString &fileName)
 
 /*!
  * Run Build & View for the current TeX document. Returns true when a build
- * was started or was not needed, false when it could not be started yet.
+ * was started or was not needed (every save builds, changed or not), false when it could not be started yet.
  */
-bool BuildOnSave::buildAndView(bool onlyIfChanged)
+bool BuildOnSave::buildAndView()
 {
 	LatexEditorView *view = plugin->currentEditorView();
 	if (!view || !view->editor)
@@ -89,14 +85,6 @@ bool BuildOnSave::buildAndView(bool onlyIfChanged)
 	if (!fixMainFile(fileName))
 		return plugin->mainDocument() != nullptr;
 
-	const QByteArray text = QCryptographicHash::hash(view->editor->text().toUtf8(), QCryptographicHash::Sha1);
-	bool viewerOpen = false;
-#ifndef NO_POPPLER_PREVIEW
-	viewerOpen = !PDFDocument::documentList().isEmpty();
-#endif
-	if (onlyIfChanged && viewerOpen && builtText.value(fileName) == text)
-		return true;
-	builtText.insert(fileName, text);
 	plugin->runCommand(BuildManager::CMD_QUICK);
 	return true;
 }
