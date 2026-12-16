@@ -18,8 +18,17 @@ BuildOnSave::BuildOnSave(TxsPlugin *host)
 	, plugin(host)
 {
 	// Runs after the action's own fileSave() slot, which was connected first.
-	if (QAction *save = plugin->managedAction(QStringLiteral("main/file/save")))
+	if (QAction *save = plugin->managedAction(QStringLiteral("main/file/save"))) {
 		connect(save, &QAction::triggered, this, &BuildOnSave::afterUserSave);
+		// TeXstudio disables Save while the document has no changes, which
+		// would also switch off its shortcut: saving has to build every time.
+		auto keepEnabled = [this, save] {
+			if (!save->isEnabled() && plugin->currentEditorView())
+				save->setEnabled(true);
+		};
+		connect(save, &QAction::changed, this, keepEnabled);
+		QTimer::singleShot(0, this, keepEnabled);
+	}
 
 	QTimer::singleShot(1500, this, [this] { buildWhenReady(15); });
 }
