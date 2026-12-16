@@ -7,14 +7,17 @@
 #include "pdfviewer/PDFDocument.h"
 #endif
 
+#include <QAbstractScrollArea>
 #include <QAction>
 #include <QApplication>
 #include <QMouseEvent>
+#include <QScrollBar>
 #include <QToolBar>
 #include <QToolButton>
 
 namespace {
 const int textSelectionTool = 3; // kSelectText in PDFDocument.cpp
+const int wheelSpeed = 3;        // times the stock scrolling distance
 }
 
 PdfViewerTweaks::PdfViewerTweaks(TxsPlugin *plugin)
@@ -76,6 +79,14 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 	}
 	if (viewer->widget())
 		viewer->widget()->setTool(textSelectionTool);
+	// The viewer scrolls by a multiple of the scroll bar's single step.
+	const QList<QAbstractScrollArea *> areas = viewer->findChildren<QAbstractScrollArea *>();
+	for (QAbstractScrollArea *area : areas) {
+		if (!area->inherits("PDFScrollArea"))
+			continue;
+		area->verticalScrollBar()->setSingleStep(area->verticalScrollBar()->singleStep() * wheelSpeed);
+		area->horizontalScrollBar()->setSingleStep(area->horizontalScrollBar()->singleStep() * wheelSpeed);
+	}
 #else
 	Q_UNUSED(viewer)
 #endif

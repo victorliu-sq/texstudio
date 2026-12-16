@@ -13,6 +13,7 @@ class TxsPlugin;
  *  - a labelled Recompile button at the start of its toolbar;
  *  - a double click jumps to the matching source line;
  *  - it starts with the text selection tool instead of the magnifier;
+ *  - the wheel scrolls three times as far as in stock TeXstudio;
  *  - Escape does not close it (Escape is pressed constantly in Vim mode).
  *
  * Viewers are created on demand, so they are picked up when first shown.
