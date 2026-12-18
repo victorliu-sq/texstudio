@@ -34,7 +34,8 @@ and tested on macOS only. The original TeXstudio README follows below.
 | Click the green **Recompile** button in the PDF toolbar | Builds and refreshes the preview |
 | `Cmd+Return` in the source | Jumps to that place in the PDF |
 | `Cmd+/` | Comments or uncomments the current line, or the selected lines |
-| Double click in the PDF | Jumps to that line in the source |
+| Double click in the PDF | Jumps to that line in the source and puts it in the middle of the editor |
+| `Cmd`+click in the source | Jumps to that place in the PDF and puts it in the middle of the preview |
 | `Esc` | No longer closes the PDF preview |
 
 The PDF preview starts with the text selection tool rather than the magnifier,
@@ -74,6 +75,7 @@ Vim mode is on by default. The full list of supported commands is in
 | `Shift+Up` / `Shift+Down` | Five lines up / down |
 | `Shift+Left` / `Shift+Right` | Three words back / forward |
 | `gj` / `gk`, `g Down` / `g Up` | One line as displayed, through a wrapped paragraph |
+| `zz`, `zt`, `zb` | Scroll so the cursor line is in the middle, at the top, or at the bottom |
 | `gg` in Visual mode | Extends the selection to the start of the file |
 | `Ctrl+C`, `Ctrl+[` | Cancel like `Esc`: leave Insert or Visual mode, drop a pending operator, close the `/` `?` `:` prompt |
 | `Esc` or `Ctrl+C` in Normal mode | Also clears the search highlight, like `:noh` |
@@ -132,8 +134,9 @@ with `python3 src/plugin/vim/run-tests.py <path to the texstudio executable>`.
 | `src/plugin/shortcuts.*` | `Cmd+Return`, `Cmd+/` |
 | `src/plugin/vim/` | Vim key handling and registers |
 
-Upstream files are changed in two ways only: a few lines that create the
-plugin, and the hooks Vim mode needs inside the editor classes.
+Upstream files are changed in three ways only: a few lines that create the
+plugin, the hooks Vim mode needs inside the editor classes, and one line in
+`PDFDocument.cpp` that centres the place a jump from the source lands on.
 
 The Vim mode began as [feiyang-cai/texstudio-vim](https://github.com/feiyang-cai/texstudio-vim).
 

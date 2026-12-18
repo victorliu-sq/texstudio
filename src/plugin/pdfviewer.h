@@ -31,6 +31,8 @@ protected:
 private:
 	void customizeOpenViewers();
 	void customizeViewer(PDFDocument *viewer);
+
+	TxsPlugin *plugin;
 };
 
 #endif

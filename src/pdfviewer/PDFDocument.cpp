@@ -2096,7 +2096,7 @@ void PDFWidget::setHighlightPath(const int page, const QPainterPath &path, const
 
 	PDFScrollArea *scrollArea = getScrollArea();
 	if (scrollArea)
-	    scrollArea->ensureVisiblePageAbsolutePos(page, highlightPath.boundingRect().center());
+	    scrollArea->ensureVisiblePageAbsolutePos(page, highlightPath.boundingRect().center(), 50, scrollArea->viewport()->height() / 2); // centred, as zz does
 	if (globalConfig->highlightDuration > 0 && !dontRemove)
 	    highlightRemover.start(globalConfig->highlightDuration);
 }

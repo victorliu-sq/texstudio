@@ -7,6 +7,8 @@
 #include "qdocumentline.h"
 #include "qstatuspanel.h"
 #include "mostQtHeaders.h"
+#include <QScrollBar>
+#include <QPropertyAnimation>
 #include <functional>
 
 namespace {
@@ -477,7 +479,7 @@ public:
         }
         if ((m_mode == VimMode::Normal || m_mode == VimMode::Insert || m_mode == VimMode::Replace)
                 && m_pendingFind == VimFindKind::None && m_pendingMarkAction == VimPendingMarkAction::None
-                && !m_lastG && !m_pendingReplace && m_count == 0)
+                && !m_lastG && !m_lastZ && !m_pendingReplace && m_count == 0)
             m_selectedRegister = QLatin1Char('"');
         return handled || shouldConsumeNonInsertKey(event);
     }
@@ -657,7 +659,7 @@ public:
             normalizeNormalCursor(editor);
             return true;
         case VimMode::Normal:
-            if (m_waitingForRegister || m_selectedRegister != QLatin1Char('"') || m_pendingFind != VimFindKind::None || m_pendingMarkAction != VimPendingMarkAction::None || m_count > 0 || m_lastG || m_pendingReplace || m_waitingForTextObject || m_pendingOperator != VimOperator::None) {
+            if (m_waitingForRegister || m_selectedRegister != QLatin1Char('"') || m_pendingFind != VimFindKind::None || m_pendingMarkAction != VimPendingMarkAction::None || m_count > 0 || m_lastG || m_lastZ || m_pendingReplace || m_waitingForTextObject || m_pendingOperator != VimOperator::None) {
                 clearPending(editor);
                 normalizeNormalCursor(editor);
                 return true;
@@ -721,7 +723,7 @@ private:
                 && m_mode != VimMode::VisualLine && m_mode != VimMode::VisualBlock)
             return false;
         if (m_pendingFind != VimFindKind::None || m_pendingMarkAction != VimPendingMarkAction::None
-                || m_pendingReplace || m_lastG)
+                || m_pendingReplace || m_lastG || m_lastZ)
             return false;
         if (event->text() == QLatin1String("\"")
                 && !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
@@ -811,6 +813,7 @@ private:
         m_count = 0;
         m_operatorCount = 0;
         m_lastG = false;
+        m_lastZ = false;
         m_pendingReplace = false;
     }
 
@@ -1165,6 +1168,11 @@ private:
             return true;
         }
 
+        if (m_lastZ) {
+            m_lastZ = false;
+            scrollForZKey(editor, event);
+            return true;
+        }
         if (m_lastG) {
             m_lastG = false;
             if (!(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) && !event->text().isEmpty() && event->text().at(0) == QLatin1Char('g')) {
@@ -1232,6 +1240,7 @@ private:
             case 'Y': yankWholeLines(editor, consumeCountOrOne()); return true;
             case 'J': joinLines(editor, consumeCountOrOne()); return true;
             case 'g': m_pendingFind = VimFindKind::None; m_lastG = true; return true;
+            case 'z': m_lastZ = true; return true;
             case 'f': m_pendingFind = VimFindKind::FindForward; return true;
             case 'F': m_pendingFind = VimFindKind::FindBackward; return true;
             case 't': m_pendingFind = VimFindKind::TillForward; return true;
@@ -1363,6 +1372,11 @@ private:
             beginVisualBlock(editor);
             return true;
         }
+        if (m_lastZ) {
+            m_lastZ = false;
+            scrollForZKey(editor, event);
+            return true;
+        }
         if (m_lastG) {
             m_lastG = false;
             VimMotion gMotion;
@@ -1382,6 +1396,7 @@ private:
             const QChar key = event->text().at(0);
             switch (key.unicode()) {
             case 'g': m_lastG = true; return true;
+            case 'z': m_lastZ = true; return true;
             case 'v': leaveVisualMode(editor, true); return true;
             case 'V': beginVisualLine(editor); return true;
             case 'I':
@@ -2557,6 +2572,22 @@ private:
     bool m_insertRepeatable;
     bool m_replaceRestoreOverwrite;
     bool m_lastG = false;
+    bool m_lastZ = false; ///< z was typed: zz, zt or zb follows
+
+    //! zz, zt and zb put the cursor line in the middle, at the top or at
+    //! the bottom of the view. The cursor itself stays where it is.
+    void scrollForZKey(QEditor *editor, const QKeyEvent *event)
+    {
+        if (event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+            return;
+        const QString key = event->text();
+        if (key == QLatin1String("z") || key == QLatin1String("."))
+            vimScrollCursorLine(editor, VimScrollTarget::Center);
+        else if (key == QLatin1String("t"))
+            vimScrollCursorLine(editor, VimScrollTarget::Top);
+        else if (key == QLatin1String("b") || key == QLatin1String("-"))
+            vimScrollCursorLine(editor, VimScrollTarget::Bottom);
+    }
     bool m_pendingReplace = false;
     bool m_waitingForTextObject = false;
     bool m_pendingTextObjectInner = true;
@@ -2597,4 +2628,26 @@ VimInputBinding *createVimInputBinding(LatexEditorView *view, QEditorInputBindin
 VimPromptPanel *createVimPromptPanel(LatexEditorView *view)
 {
     return new VimPromptPanelImpl(view);
+}
+
+void vimScrollCursorLine(QEditor *editor, VimScrollTarget target)
+{
+    if (!editor || !editor->document())
+        return;
+    // A jump may still be gliding to another place.
+    const QList<QPropertyAnimation *> animations = editor->findChildren<QPropertyAnimation *>();
+    for (QPropertyAnimation *animation : animations)
+        animation->stop();
+    const qreal lineSpacing = editor->document()->getLineSpacing();
+    if (lineSpacing <= 0)
+        return;
+    // The vertical scroll bar counts display lines.
+    const qreal cursorLine = editor->cursor().documentPosition().y() / lineSpacing;
+    const qreal visibleLines = editor->viewport()->height() / lineSpacing;
+    qreal above = 0;
+    if (target == VimScrollTarget::Center)
+        above = (visibleLines - 1) / 2;
+    else if (target == VimScrollTarget::Bottom)
+        above = visibleLines - 1;
+    editor->verticalScrollBar()->setValue(qMax(0, qRound(cursorLine - above)));
 }

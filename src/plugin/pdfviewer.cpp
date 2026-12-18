@@ -2,7 +2,9 @@
 #include "plugin/pdfviewer.h"
 
 #include "configmanager.h"
+#include "latexeditorview.h"
 #include "plugin/plugin.h"
+#include "plugin/vim/viminputbinding.h"
 #ifndef NO_POPPLER_PREVIEW
 #include "pdfviewer/PDFDocument.h"
 #include "pdfviewer/PDFDocument_config.h"
@@ -24,8 +26,9 @@ const int extraZoomLevel = 90;   // percent, added to the scale menu
 const double zoomStep = 1.05;    // one Cmd+wheel step; stock is 1.41
 }
 
-PdfViewerTweaks::PdfViewerTweaks(TxsPlugin *plugin)
-	: QObject(plugin)
+PdfViewerTweaks::PdfViewerTweaks(TxsPlugin *host)
+	: QObject(host)
+	, plugin(host)
 {
 	plugin->config().useEscForClosingEmbeddedViewer = false;
 	plugin->config().pdfDocumentConfig->zoomStepFactor = zoomStep;
@@ -97,6 +100,13 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 	}
 	if (viewer->widget())
 		viewer->widget()->setTool(textSelectionTool);
+
+	// A double click jumps to the source: put that line in the middle of the
+	// editor. Texstudio's own slot was connected first and has moved there.
+	connect(viewer, &PDFDocument::syncSource, this, [this] {
+		if (LatexEditorView *view = plugin->currentEditorView())
+			vimScrollCursorLine(view->editor, VimScrollTarget::Center);
+	});
 
 	// Fit to Window leaves margins beside a page that is taller than the
 	// pane; make that button fill the width instead.

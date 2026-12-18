@@ -6,6 +6,7 @@
 #include "qpanel.h"
 
 class LatexEditorView;
+class QEditor;
 
 // Small integration surface: TeXstudio owns the editor, completion and panels;
 // the Vim module owns modal command state and dispatch.
@@ -30,6 +31,10 @@ public:
     virtual PromptKind promptKind() const = 0;
     virtual void showError(const QString &message) = 0;
 };
+
+enum class VimScrollTarget { Top, Center, Bottom };
+//! Scroll so that the cursor line sits at the given place of the view (zt, zz, zb).
+void vimScrollCursorLine(QEditor *editor, VimScrollTarget target);
 
 VimInputBinding *createVimInputBinding(LatexEditorView *view, QEditorInputBindingInterface *defaultBinding);
 VimPromptPanel *createVimPromptPanel(LatexEditorView *view);
