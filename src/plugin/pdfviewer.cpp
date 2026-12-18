@@ -5,6 +5,7 @@
 #include "plugin/plugin.h"
 #ifndef NO_POPPLER_PREVIEW
 #include "pdfviewer/PDFDocument.h"
+#include "pdfviewer/PDFDocument_config.h"
 #endif
 
 #include <QAbstractScrollArea>
@@ -19,12 +20,15 @@
 namespace {
 const int textSelectionTool = 3; // kSelectText in PDFDocument.cpp
 const int wheelSpeed = 3;        // times the stock scrolling distance
+const int extraZoomLevel = 90;   // percent, added to the scale menu
+const double zoomStep = 1.05;    // one Cmd+wheel step; stock is 1.41
 }
 
 PdfViewerTweaks::PdfViewerTweaks(TxsPlugin *plugin)
 	: QObject(plugin)
 {
 	plugin->config().useEscForClosingEmbeddedViewer = false;
+	plugin->config().pdfDocumentConfig->zoomStepFactor = zoomStep;
 	qApp->installEventFilter(this);
 	// A viewer restored with the session is already on screen by now, so its
 	// Show event went by before the filter above was installed.
@@ -93,6 +97,36 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 	}
 	if (viewer->widget())
 		viewer->widget()->setTool(textSelectionTool);
+
+	// Fit to Window leaves margins beside a page that is taller than the
+	// pane; make that button fill the width instead.
+	for (QAction *action : actions) {
+		if (!action->objectName().endsWith(QLatin1String("/fitToWindow")))
+			continue;
+		action->setToolTip(tr("Fit to Width"));
+		connect(action, &QAction::triggered, viewer, [viewer] {
+			if (viewer->widget())
+				QMetaObject::invokeMethod(viewer->widget(), "fitWidth", Q_ARG(bool, true));
+		});
+	}
+
+	// One more level in the scale menu of the status bar.
+	const QList<QToolButton *> buttons = viewer->findChildren<QToolButton *>();
+	for (QToolButton *button : buttons) {
+		QAction *before = nullptr;
+		const QList<QAction *> levels = button->actions();
+		for (QAction *level : levels) {
+			if (level->data().toInt() == 100 && level->text() == QLatin1String("100%"))
+				before = level;
+		}
+		if (!before)
+			continue;
+		auto *level = new QAction(QStringLiteral("%1%").arg(extraZoomLevel), button);
+		level->setData(extraZoomLevel);
+		connect(level, SIGNAL(triggered()), viewer, SLOT(zoomFromAction()));
+		button->insertAction(before, level);
+		break;
+	}
 	// The viewer scrolls by a multiple of the scroll bar's single step.
 	const QList<QAbstractScrollArea *> areas = viewer->findChildren<QAbstractScrollArea *>();
 	for (QAbstractScrollArea *area : areas) {

@@ -38,7 +38,9 @@ and tested on macOS only. The original TeXstudio README follows below.
 | `Esc` | No longer closes the PDF preview |
 
 The PDF preview starts with the text selection tool rather than the magnifier,
-and its wheel scrolls three times as far as in stock TeXstudio.
+and its wheel scrolls three times as far as in stock TeXstudio. `Cmd`+wheel zooms
+in steps of 5% instead of 41%, the scale menu has a 90% entry, and the Fit to
+Window button fits the page to the width of the pane.
 
 ## Files panel
 
