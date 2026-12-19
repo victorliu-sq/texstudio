@@ -40,8 +40,9 @@ and tested on macOS only. The original TeXstudio README follows below.
 
 The PDF preview starts with the text selection tool rather than the magnifier,
 and its wheel scrolls three times as far as in stock TeXstudio. `Cmd`+wheel zooms
-in steps of 5% instead of 41%, the scale menu has a 90% entry, and the Fit to
-Window button fits the page to the width of the pane.
+in even steps of five points (90%, 95%, 100%, ...) instead of multiplying by
+1.41, the scale menu has 90% and 95% entries, and the Fit to Window button of
+the toolbar sets the scale to 90%.
 
 ## Files panel
 

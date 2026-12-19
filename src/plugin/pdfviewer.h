@@ -5,6 +5,8 @@
 #include <QObject>
 
 class PDFDocument;
+class PDFWidget;
+class QWheelEvent;
 class TxsPlugin;
 
 /*!
@@ -31,8 +33,10 @@ protected:
 private:
 	void customizeOpenViewers();
 	void customizeViewer(PDFDocument *viewer);
+	bool zoomByWheel(PDFWidget *page, QWheelEvent *wheel);
 
 	TxsPlugin *plugin;
+	double wheelDegrees = 0; ///< Cmd+wheel movement not yet turned into a zoom step
 };
 
 #endif

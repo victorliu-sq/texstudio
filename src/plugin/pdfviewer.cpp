@@ -26,8 +26,10 @@
 namespace {
 const int textSelectionTool = 3; // kSelectText in PDFDocument.cpp
 const int wheelSpeed = 3;        // times the stock scrolling distance
-const int extraZoomLevel = 90;   // percent, added to the scale menu
-const double zoomStep = 1.05;    // one Cmd+wheel step; stock is 1.41
+const int extraZoomLevels[] = {90, 95}; // percent, added to the scale menu
+const int buttonZoom = 90;       // percent, what the toolbar's fit button sets
+const int wheelZoomStep = 5;     // percentage points per Cmd+wheel step
+const char scaleButtonProperty[] = "txsPluginScaleButton";
 }
 
 namespace {
@@ -85,12 +87,52 @@ PdfViewerTweaks::PdfViewerTweaks(TxsPlugin *host)
 	, plugin(host)
 {
 	plugin->config().useEscForClosingEmbeddedViewer = false;
-	plugin->config().pdfDocumentConfig->zoomStepFactor = zoomStep;
 	qApp->installEventFilter(this);
 	// A viewer restored with the session is already on screen by now, so its
 	// Show event went by before the filter above was installed.
 	for (int delay : {0, 2000})
 		QTimer::singleShot(delay, this, &PdfViewerTweaks::customizeOpenViewers);
+}
+
+/*!
+ * Cmd+wheel zooms in even steps: 90%, 95%, 100% and so on, instead of
+ * multiplying the scale. Returns false when the current scale is not known,
+ * so that the viewer's own zoom takes over.
+ */
+bool PdfViewerTweaks::zoomByWheel(PDFWidget *page, QWheelEvent *wheel)
+{
+#ifndef NO_POPPLER_PREVIEW
+	PDFDocument *viewer = page->getPDFDocument();
+	auto *button = viewer ? qobject_cast<QToolButton *>(viewer->property(scaleButtonProperty).value<QObject *>()) : nullptr;
+	if (!button)
+		return false;
+	QString text = button->text();
+	text.remove(QLatin1Char('%'));
+	bool ok = false;
+	const double percent = text.trimmed().toDouble(&ok);
+	if (!ok || percent <= 0)
+		return false;
+
+	const double degrees = wheel->angleDelta().y() / 8.0;
+	if ((wheelDegrees < 0) != (degrees < 0))
+		wheelDegrees = 0;
+	wheelDegrees += degrees;
+	if (qAbs(wheelDegrees) < 15)
+		return true; // a trackpad sends many small moves
+	const bool in = wheelDegrees > 0;
+	wheelDegrees = 0;
+
+	// The next multiple of the step in that direction.
+	int target = in ? (int(percent + 0.5) / wheelZoomStep + 1) * wheelZoomStep
+	                : ((int(percent + 0.5) + wheelZoomStep - 1) / wheelZoomStep - 1) * wheelZoomStep;
+	target = qBound(15, target, 400);
+	page->zoom(target / 100.0);
+	return true;
+#else
+	Q_UNUSED(page)
+	Q_UNUSED(wheel)
+	return false;
+#endif
 }
 
 void PdfViewerTweaks::customizeOpenViewers()
@@ -115,6 +157,11 @@ bool PdfViewerTweaks::eventFilter(QObject *watched, QEvent *event)
 			page->syncWindowClick(mouse->pos(), true);
 			return true;
 		}
+	} else if (event->type() == QEvent::Wheel) {
+		auto *wheel = static_cast<QWheelEvent *>(event);
+		auto *page = qobject_cast<PDFWidget *>(watched);
+		if (page && wheel->modifiers() == Qt::ControlModifier && zoomByWheel(page, wheel))
+			return true;
 	}
 #endif
 	return QObject::eventFilter(watched, event);
@@ -168,19 +215,22 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 		});
 	});
 
-	// Fit to Window leaves margins beside a page that is taller than the
-	// pane; make that button fill the width instead.
+	// The toolbar's Fit to Window button sets a fixed scale instead: a page
+	// that fills the whole width of the pane reads worse than one at 90%.
+	// The viewer's own slot may run after this one, so wait for it.
 	for (QAction *action : actions) {
 		if (!action->objectName().endsWith(QLatin1String("/fitToWindow")))
 			continue;
-		action->setToolTip(tr("Fit to Width"));
+		action->setToolTip(tr("Zoom to %1%").arg(buttonZoom));
 		connect(action, &QAction::triggered, viewer, [viewer] {
-			if (viewer->widget())
-				QMetaObject::invokeMethod(viewer->widget(), "fitWidth", Q_ARG(bool, true));
+			QTimer::singleShot(0, viewer, [viewer] {
+				if (viewer->widget())
+					viewer->widget()->zoom(buttonZoom / 100.0);
+			});
 		});
 	}
 
-	// One more level in the scale menu of the status bar.
+	// More levels in the scale menu of the status bar.
 	const QList<QToolButton *> buttons = viewer->findChildren<QToolButton *>();
 	for (QToolButton *button : buttons) {
 		QAction *before = nullptr;
@@ -191,10 +241,13 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 		}
 		if (!before)
 			continue;
-		auto *level = new QAction(QStringLiteral("%1%").arg(extraZoomLevel), button);
-		level->setData(extraZoomLevel);
-		connect(level, SIGNAL(triggered()), viewer, SLOT(zoomFromAction()));
-		button->insertAction(before, level);
+		viewer->setProperty(scaleButtonProperty, QVariant::fromValue<QObject *>(button));
+		for (int percent : extraZoomLevels) {
+			auto *level = new QAction(QStringLiteral("%1%").arg(percent), button);
+			level->setData(percent);
+			connect(level, SIGNAL(triggered()), viewer, SLOT(zoomFromAction()));
+			button->insertAction(before, level);
+		}
 		break;
 	}
 	// The viewer scrolls by a multiple of the scroll bar's single step.
