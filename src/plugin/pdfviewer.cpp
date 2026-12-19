@@ -3,12 +3,19 @@
 
 #include "configmanager.h"
 #include "latexeditorview.h"
+#include "qdocument.h"
+#include "qdocumentline.h"
+#include "qeditor.h"
+#include "qformat.h"
+#include "qformatscheme.h"
 #include "plugin/plugin.h"
 #include "plugin/vim/viminputbinding.h"
 #ifndef NO_POPPLER_PREVIEW
 #include "pdfviewer/PDFDocument.h"
 #include "pdfviewer/PDFDocument_config.h"
 #endif
+
+#include <algorithm>
 
 #include <QAbstractScrollArea>
 #include <QAction>
@@ -24,6 +31,54 @@ const int textSelectionTool = 3; // kSelectText in PDFDocument.cpp
 const int wheelSpeed = 3;        // times the stock scrolling distance
 const int extraZoomLevel = 90;   // percent, added to the scale menu
 const double zoomStep = 1.05;    // one Cmd+wheel step; stock is 1.41
+}
+
+/*!
+ * Light up the whole source line the cursor is on for a moment, the way the
+ * preview lights up the place a jump from the source lands on. TeXstudio's own
+ * highlight of the clicked word stays as it is: the line colour only fills the
+ * rest of the line.
+ */
+static void flashCursorLine(QEditor *editor)
+{
+	if (!editor || !editor->document() || !editor->document()->formatScheme())
+		return;
+	QFormatScheme *scheme = editor->document()->formatScheme();
+	const QString name = QStringLiteral("txsPluginLineFlash");
+	if (!scheme->exists(name)) {
+		const bool dark = editor->palette().color(QPalette::Base).lightness() < 128;
+		QFormat format;
+		format.background = QColor(dark ? QStringLiteral("#6b5d00") : QStringLiteral("#fff2a8"));
+		scheme->setFormat(name, format);
+	}
+	const int flash = scheme->id(name);
+	QDocumentLine line = editor->cursor().line();
+	if (!line.isValid() || line.length() == 0)
+		return;
+
+	// The stretches of the line that the word highlight does not cover.
+	QList<QFormatRange> words = line.getOverlays(scheme->id(QStringLiteral("search")));
+	std::sort(words.begin(), words.end(), [](const QFormatRange &a, const QFormatRange &b) { return a.offset < b.offset; });
+	QList<QFormatRange> added;
+	int from = 0;
+	for (const QFormatRange &word : words) {
+		if (word.offset > from)
+			added << QFormatRange(from, word.offset - from, flash);
+		from = qMax(from, word.offset + word.length);
+	}
+	if (line.length() > from)
+		added << QFormatRange(from, line.length() - from, flash);
+	for (const QFormatRange &range : added)
+		line.addOverlay(range);
+	editor->viewport()->update();
+
+	// TeXstudio drops the word highlight after a second but does not repaint,
+	// so it can linger; both go at the same moment here.
+	QTimer::singleShot(1100, editor, [editor, line, added]() mutable {
+		for (const QFormatRange &range : added)
+			line.removeOverlay(range);
+		editor->viewport()->update();
+	});
 }
 
 PdfViewerTweaks::PdfViewerTweaks(TxsPlugin *host)
@@ -104,8 +159,10 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 	// A double click jumps to the source: put that line in the middle of the
 	// editor. Texstudio's own slot was connected first and has moved there.
 	connect(viewer, &PDFDocument::syncSource, this, [this] {
-		if (LatexEditorView *view = plugin->currentEditorView())
+		if (LatexEditorView *view = plugin->currentEditorView()) {
 			vimScrollCursorLine(view->editor, VimScrollTarget::Center);
+			flashCursorLine(view->editor);
+		}
 	});
 
 	// Fit to Window leaves margins beside a page that is taller than the

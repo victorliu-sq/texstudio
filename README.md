@@ -34,7 +34,7 @@ and tested on macOS only. The original TeXstudio README follows below.
 | Click the green **Recompile** button in the PDF toolbar | Builds and refreshes the preview |
 | `Cmd+Return` in the source | Jumps to that place in the PDF |
 | `Cmd+/` | Comments or uncomments the current line, or the selected lines |
-| Double click in the PDF | Jumps to that line in the source and puts it in the middle of the editor |
+| Double click in the PDF | Jumps to that line in the source, puts it in the middle of the editor and flashes the whole line yellow for a second |
 | `Cmd`+click in the source | Jumps to that place in the PDF and puts it in the middle of the preview |
 | `Esc` | No longer closes the PDF preview |
 
