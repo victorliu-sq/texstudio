@@ -157,12 +157,16 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 		viewer->widget()->setTool(textSelectionTool);
 
 	// A double click jumps to the source: put that line in the middle of the
-	// editor. Texstudio's own slot was connected first and has moved there.
+	// editor and flash it. This connection can be older than Texstudio's own
+	// (the viewer is shown before Texstudio connects), so wait until every
+	// slot has run and the cursor has really moved.
 	connect(viewer, &PDFDocument::syncSource, this, [this] {
-		if (LatexEditorView *view = plugin->currentEditorView()) {
-			vimScrollCursorLine(view->editor, VimScrollTarget::Center);
-			flashCursorLine(view->editor);
-		}
+		QTimer::singleShot(0, this, [this] {
+			if (LatexEditorView *view = plugin->currentEditorView()) {
+				vimScrollCursorLine(view->editor, VimScrollTarget::Center);
+				flashCursorLine(view->editor);
+			}
+		});
 	});
 
 	// Fit to Window leaves margins beside a page that is taller than the
