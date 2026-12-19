@@ -68,8 +68,9 @@ static void flashCursorLine(QEditor *editor)
 		return;
 	QWidget *viewport = editor->viewport();
 	auto *flash = new LineFlash(viewport);
-	const QPoint top = editor->mapFromContents(line.topLeft().toPoint());
-	flash->setGeometry(0, top.y(), viewport->width(), qRound(line.height()));
+	// lineRect() is already in viewport coordinates.
+	flash->setGeometry(0, qRound(line.top()), viewport->width(), qRound(line.height()));
+	flash->raise();
 	flash->show();
 	// TeXstudio drops its highlight of the clicked word after a second but
 	// does not repaint, so the word can stay lit: repaint when the band goes.
