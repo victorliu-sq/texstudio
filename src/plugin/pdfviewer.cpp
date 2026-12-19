@@ -4,10 +4,7 @@
 #include "configmanager.h"
 #include "latexeditorview.h"
 #include "qdocument.h"
-#include "qdocumentline.h"
 #include "qeditor.h"
-#include "qformat.h"
-#include "qformatscheme.h"
 #include "plugin/plugin.h"
 #include "plugin/vim/viminputbinding.h"
 #ifndef NO_POPPLER_PREVIEW
@@ -15,12 +12,12 @@
 #include "pdfviewer/PDFDocument_config.h"
 #endif
 
-#include <algorithm>
 
 #include <QAbstractScrollArea>
 #include <QAction>
 #include <QApplication>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QScrollBar>
 #include <QTimer>
 #include <QToolBar>
@@ -33,50 +30,51 @@ const int extraZoomLevel = 90;   // percent, added to the scale menu
 const double zoomStep = 1.05;    // one Cmd+wheel step; stock is 1.41
 }
 
+namespace {
+//! A see-through yellow band laid over the editor for a moment.
+class LineFlash : public QWidget
+{
+public:
+	explicit LineFlash(QWidget *parent) : QWidget(parent)
+	{
+		setAttribute(Qt::WA_TransparentForMouseEvents);
+		setAttribute(Qt::WA_NoSystemBackground);
+		setFocusPolicy(Qt::NoFocus);
+	}
+
+protected:
+	void paintEvent(QPaintEvent *) override
+	{
+		QPainter painter(this);
+		painter.fillRect(rect(), QColor(255, 214, 0, 70));
+	}
+};
+}
+
 /*!
  * Light up the whole source line the cursor is on for a moment, the way the
- * preview lights up the place a jump from the source lands on. TeXstudio's own
- * highlight of the clicked word stays as it is: the line colour only fills the
- * rest of the line.
+ * preview lights up the place a jump from the source lands on.
+ *
+ * The band is a widget on top of the text, not a format overlay of the line:
+ * overlays that split a wrapped line into pieces made the editor draw those
+ * pieces on top of each other.
  */
 static void flashCursorLine(QEditor *editor)
 {
-	if (!editor || !editor->document() || !editor->document()->formatScheme())
+	if (!editor || !editor->document())
 		return;
-	QFormatScheme *scheme = editor->document()->formatScheme();
-	const QString name = QStringLiteral("txsPluginLineFlash");
-	if (!scheme->exists(name)) {
-		const bool dark = editor->palette().color(QPalette::Base).lightness() < 128;
-		QFormat format;
-		format.background = QColor(dark ? QStringLiteral("#6b5d00") : QStringLiteral("#fff2a8"));
-		scheme->setFormat(name, format);
-	}
-	const int flash = scheme->id(name);
-	QDocumentLine line = editor->cursor().line();
-	if (!line.isValid() || line.length() == 0)
+	const QRectF line = editor->lineRect(editor->cursor().lineNumber());
+	if (!line.isValid())
 		return;
-
-	// The stretches of the line that the word highlight does not cover.
-	QList<QFormatRange> words = line.getOverlays(scheme->id(QStringLiteral("search")));
-	std::sort(words.begin(), words.end(), [](const QFormatRange &a, const QFormatRange &b) { return a.offset < b.offset; });
-	QList<QFormatRange> added;
-	int from = 0;
-	for (const QFormatRange &word : words) {
-		if (word.offset > from)
-			added << QFormatRange(from, word.offset - from, flash);
-		from = qMax(from, word.offset + word.length);
-	}
-	if (line.length() > from)
-		added << QFormatRange(from, line.length() - from, flash);
-	for (const QFormatRange &range : added)
-		line.addOverlay(range);
-	editor->viewport()->update();
-
-	// TeXstudio drops the word highlight after a second but does not repaint,
-	// so it can linger; both go at the same moment here.
-	QTimer::singleShot(1100, editor, [editor, line, added]() mutable {
-		for (const QFormatRange &range : added)
-			line.removeOverlay(range);
+	QWidget *viewport = editor->viewport();
+	auto *flash = new LineFlash(viewport);
+	const QPoint top = editor->mapFromContents(line.topLeft().toPoint());
+	flash->setGeometry(0, top.y(), viewport->width(), qRound(line.height()));
+	flash->show();
+	// TeXstudio drops its highlight of the clicked word after a second but
+	// does not repaint, so the word can stay lit: repaint when the band goes.
+	QTimer::singleShot(1100, editor, [editor, flash] {
+		flash->deleteLater();
 		editor->viewport()->update();
 	});
 }
