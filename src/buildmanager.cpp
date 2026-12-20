@@ -2510,12 +2510,19 @@ bool BuildManager::testAndRunInternalCommandAsync(const QString &cmd, const QFil
     return false;
 }
 
+QString (*BuildManager::compiledFileAlias)(const QString &, const QFileInfo &) = nullptr;
+
 QString BuildManager::findCompiledFile(const QString &compiledFilename, const QFileInfo &mainFile)
 {
 	QString mainDir(mainFile.absolutePath());
 	FindInDirs findInDirs(true, false, mainDir);
 	findInDirs.loadDirs(mainDir);
 	findInDirs.loadDirs(resolvePaths(additionalPdfPaths));
+	if (compiledFileAlias) {
+		const QString alias = compiledFileAlias(compiledFilename, mainFile);
+		const QString aliasFound = alias.isEmpty() ? QString() : findInDirs.findAbsolute(alias);
+		if (!aliasFound.isEmpty()) return aliasFound;
+	}
 	QString foundPathname = findInDirs.findAbsolute(compiledFilename);
 	if (foundPathname == "") {
 		// If searched filename is relative prepend the mainFile directory

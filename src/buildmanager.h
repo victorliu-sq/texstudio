@@ -254,6 +254,8 @@ public:
 	static QString additionalSearchPaths, additionalLogPaths, additionalPdfPaths;
 
 	static QString findCompiledFile(const QString &compiledFilename, const QFileInfo &mainFile);
+	// Set by src/plugin: another file name to look for first, or an empty string.
+	static QString (*compiledFileAlias)(const QString &compiledFilename, const QFileInfo &mainFile);
 	void addPreviewFileName(QString fn)
 	{
 		if (!previewFileNames.contains(fn))

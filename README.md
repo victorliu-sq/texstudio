@@ -37,6 +37,7 @@ and tested on macOS only. The original TeXstudio README follows below.
 | Double click in the PDF | Jumps to that line in the source, puts it in the middle of the editor and flashes the whole line yellow for a second |
 | `Cmd`+click in the source | Jumps to that place in the PDF and puts it in the middle of the preview |
 | `Esc` | No longer closes the PDF preview |
+| The compile command leaves `<project>.pdf` instead of `main.pdf` | The preview and the jumps use that file. `<project>` is the line `% !TeX pdfname = ...` in the first 20 lines of the main file, or else the name of its folder, with every character that is not a letter or a digit turned into `_`, as in the name of an Overleaf download |
 
 The PDF preview starts with the text selection tool rather than the magnifier,
 and its wheel scrolls three times as far as in stock TeXstudio. `Cmd`+wheel zooms
@@ -131,13 +132,15 @@ with `python3 src/plugin/vim/run-tests.py <path to the texstudio executable>`.
 | `src/plugin/buildonsave.*` | Build on save and at start-up |
 | `src/plugin/rootfinder.*` | Finding the main file of a chapter |
 | `src/plugin/pdfviewer.*` | Recompile button, double click to source, default tool, wheel speed |
+| `src/plugin/pdfname.*` | Finds the PDF named after the project |
 | `src/plugin/filespanel.*` | The Files panel keys and its file menu |
 | `src/plugin/shortcuts.*` | `Cmd+Return`, `Cmd+/` |
 | `src/plugin/vim/` | Vim key handling and registers |
 
-Upstream files are changed in three ways only: a few lines that create the
-plugin, the hooks Vim mode needs inside the editor classes, and one line in
-`PDFDocument.cpp` that centres the place a jump from the source lands on.
+Upstream files are changed in four ways only: a few lines that create the
+plugin, the hooks Vim mode needs inside the editor classes, one line in
+`PDFDocument.cpp` that centres the place a jump from the source lands on, and
+a hook in `BuildManager::findCompiledFile` that lets the plugin name the PDF.
 
 The Vim mode began as [feiyang-cai/texstudio-vim](https://github.com/feiyang-cai/texstudio-vim).
 

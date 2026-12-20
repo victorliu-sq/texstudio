@@ -4,6 +4,7 @@
 #include "plugin/autoreload.h"
 #include "plugin/buildonsave.h"
 #include "plugin/filespanel.h"
+#include "plugin/pdfname.h"
 #include "plugin/pdfviewer.h"
 #include "plugin/shortcuts.h"
 #include "configmanager.h"
@@ -30,6 +31,7 @@ TxsPlugin::TxsPlugin(Texstudio *window)
 
 	installShortcuts(this);
 	enableAutoReload(this);
+	enableProjectPdfName();
 	new FilesPanel(this);
 	new PdfViewerTweaks(this);
 	buildOnSave = new BuildOnSave(this);
