@@ -4,6 +4,7 @@
 #include "plugin/autoreload.h"
 #include "plugin/buildonsave.h"
 #include "plugin/filespanel.h"
+#include "plugin/openfolder.h"
 #include "plugin/pdfname.h"
 #include "plugin/pdfviewer.h"
 #include "plugin/shortcuts.h"
@@ -34,6 +35,7 @@ TxsPlugin::TxsPlugin(Texstudio *window)
 	enableProjectPdfName();
 	new FilesPanel(this);
 	new PdfViewerTweaks(this);
+	new OpenFolder(this);
 	buildOnSave = new BuildOnSave(this);
 }
 
@@ -58,6 +60,9 @@ LatexDocument *TxsPlugin::mainDocument() const { return txs->documents.masterDoc
 void TxsPlugin::setMainDocument(LatexDocument *document) const { txs->setExplicitRootDocument(document); }
 LatexEditorView *TxsPlugin::editorViewForFile(const QString &fileName) const { return txs->getEditorViewFromFileName(fileName); }
 void TxsPlugin::closeEditor(LatexEditorView *view) const { txs->editors->requestCloseEditor(view); }
+void TxsPlugin::closeAllFiles() const { txs->fileCloseAll(); }
+QWidget *TxsPlugin::dialogParent() const { return txs; }
+void TxsPlugin::addWindowAction(QAction *action) const { txs->addAction(action); }
 void TxsPlugin::buildNow() const
 {
 	if (buildOnSave)

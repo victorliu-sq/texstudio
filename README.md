@@ -26,6 +26,7 @@ and tested on macOS only. The original TeXstudio README follows below.
 | What you do | What happens |
 | --- | --- |
 | Open the application | The document is built and the PDF opens beside the source |
+| **File > Open Folder...** (`Cmd+Shift+O`) | Switches to another project: finds the main file of the folder (`main.tex`, or else the `.tex` file with `\documentclass`; asks when there are several), closes the files of the previous project, opens the main file, shows the folder in Files, builds and previews |
 | Open a chapter without its main file | The main file (the one with `\documentclass` that includes it) is found and loaded, so the chapter builds |
 | `Cmd+S`, or `:w` | Builds and shows the PDF, whether or not the text changed |
 | A file changes on disk | Reloaded without asking, unless the editor holds unsaved changes |
@@ -133,6 +134,7 @@ with `python3 src/plugin/vim/run-tests.py <path to the texstudio executable>`.
 | `src/plugin/rootfinder.*` | Finding the main file of a chapter |
 | `src/plugin/pdfviewer.*` | Recompile button, double click to source, default tool, wheel speed |
 | `src/plugin/pdfname.*` | Finds the PDF named after the project |
+| `src/plugin/openfolder.*` | File > Open Folder |
 | `src/plugin/filespanel.*` | The Files panel keys and its file menu |
 | `src/plugin/shortcuts.*` | `Cmd+Return`, `Cmd+/` |
 | `src/plugin/vim/` | Vim key handling and registers |

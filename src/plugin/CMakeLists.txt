@@ -7,6 +7,7 @@ set(SOURCE_FILES ${SOURCE_FILES}
     ${CMAKE_CURRENT_SOURCE_DIR}/rootfinder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfviewer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfname.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/openfolder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/filespanel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/shortcuts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/vim/viminputbinding.cpp
@@ -21,6 +22,7 @@ set(HEADER_FILES ${HEADER_FILES}
     ${CMAKE_CURRENT_SOURCE_DIR}/rootfinder.h
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfviewer.h
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfname.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/openfolder.h
     ${CMAKE_CURRENT_SOURCE_DIR}/filespanel.h
     ${CMAKE_CURRENT_SOURCE_DIR}/shortcuts.h
     ${CMAKE_CURRENT_SOURCE_DIR}/vim/viminputbinding.h
