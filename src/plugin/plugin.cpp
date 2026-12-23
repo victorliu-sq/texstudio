@@ -62,7 +62,7 @@ LatexEditorView *TxsPlugin::editorViewForFile(const QString &fileName) const { r
 void TxsPlugin::closeEditor(LatexEditorView *view) const { txs->editors->requestCloseEditor(view); }
 void TxsPlugin::closeAllFiles() const { txs->fileCloseAll(); }
 QWidget *TxsPlugin::dialogParent() const { return txs; }
-void TxsPlugin::addWindowAction(QAction *action) const { txs->addAction(action); }
+QString TxsPlugin::fileFilters() const { return txs->fileFilters; }
 void TxsPlugin::buildNow() const
 {
 	if (buildOnSave)

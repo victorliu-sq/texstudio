@@ -33,7 +33,7 @@ class Texstudio;
  *  - rootfinder:  find the main file of a chapter opened on its own
  *  - pdfviewer:   Recompile button, double click to source, default tool
  *  - filespanel:  Command-Shift-E, type to find, Return, Escape, file menu
- *  - openfolder:  File > Open Folder, which switches to another project
+ *  - openfolder:  File > Open takes a folder, which switches to that project
  *  - shortcuts:   Command-Return to view, shortcut helpers
  *  - vim/:        the Vim key handling and registers
  */
@@ -67,7 +67,7 @@ public:
 	void closeEditor(LatexEditorView *view) const;
 	void closeAllFiles() const;
 	QWidget *dialogParent() const;
-	void addWindowAction(QAction *action) const;
+	QString fileFilters() const;
 	void buildNow() const;
 
 	void focusEditor() const;

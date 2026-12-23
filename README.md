@@ -26,7 +26,7 @@ and tested on macOS only. The original TeXstudio README follows below.
 | What you do | What happens |
 | --- | --- |
 | Open the application | The document is built and the PDF opens beside the source |
-| **File > Open Folder...** (`Cmd+Shift+O`) | Switches to another project: finds the main file of the folder (`main.tex`, or else the `.tex` file with `\documentclass`; asks when there are several), closes the files of the previous project, opens the main file, shows the folder in Files, builds and previews |
+| **File > Open...** (`Cmd+O`), then choose a folder instead of a file | Switches to that project: finds the main file of the folder (`main.tex`, or else the `.tex` file with `\documentclass`; asks when there are several), closes the files of the previous project, opens the main file, shows the folder in Files, builds and previews. Choosing a file opens it as before |
 | Open a chapter without its main file | The main file (the one with `\documentclass` that includes it) is found and loaded, so the chapter builds |
 | `Cmd+S`, or `:w` | Builds and shows the PDF, whether or not the text changed |
 | A file changes on disk | Reloaded without asking, unless the editor holds unsaved changes |
@@ -35,7 +35,7 @@ and tested on macOS only. The original TeXstudio README follows below.
 | Click the green **Recompile** button in the PDF toolbar | Builds and refreshes the preview |
 | `Cmd+Return` in the source | Jumps to that place in the PDF |
 | `Cmd+/` | Comments or uncomments the current line, or the selected lines |
-| Double click in the PDF | Jumps to that line in the source, puts it in the middle of the editor and flashes the whole line yellow for a second |
+| Double click in the PDF | Jumps to the clicked word in the source, puts its line in the middle of the editor and flashes the whole line yellow for a second. The word is looked up in the source itself, so text that SyncTeX places on the wrong line is found too: text inside `\textcolor{...}{...}` or another macro argument, and the title, abstract and keywords that `\maketitle` typesets |
 | `Cmd`+click in the source | Jumps to that place in the PDF and puts it in the middle of the preview |
 | `Esc` | No longer closes the PDF preview |
 | The compile command leaves `<project>.pdf` instead of `main.pdf` | The preview and the jumps use that file. `<project>` is the line `% !TeX pdfname = ...` in the first 20 lines of the main file, or else the name of its folder, with every character that is not a letter or a digit turned into `_`, as in the name of an Overleaf download |
@@ -134,7 +134,8 @@ with `python3 src/plugin/vim/run-tests.py <path to the texstudio executable>`.
 | `src/plugin/rootfinder.*` | Finding the main file of a chapter |
 | `src/plugin/pdfviewer.*` | Recompile button, double click to source, default tool, wheel speed |
 | `src/plugin/pdfname.*` | Finds the PDF named after the project |
-| `src/plugin/openfolder.*` | File > Open Folder |
+| `src/plugin/openfolder.*` | File > Open takes a folder |
+| `src/plugin/pdfjump.*` | Finds the clicked word of the PDF in the source |
 | `src/plugin/filespanel.*` | The Files panel keys and its file menu |
 | `src/plugin/shortcuts.*` | `Cmd+Return`, `Cmd+/` |
 | `src/plugin/vim/` | Vim key handling and registers |

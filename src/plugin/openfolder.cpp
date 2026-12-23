@@ -13,7 +13,6 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
-#include <QMenu>
 #include <QMessageBox>
 #include <QTimer>
 
@@ -21,26 +20,10 @@ OpenFolder::OpenFolder(TxsPlugin *host)
 	: QObject(host)
 	, plugin(host)
 {
-	auto *action = new QAction(tr("Open Folder..."), this);
-	action->setObjectName(QStringLiteral("txsplugin/openfolder"));
-	action->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
-	connect(action, &QAction::triggered, this, &OpenFolder::choose);
-
-	// Directly below File > Open...
-	QAction *openAction = plugin->managedAction(QStringLiteral("main/file/open"));
-	QMenu *menu = openAction ? qobject_cast<QMenu *>(openAction->parent()) : nullptr;
-	if (!menu && openAction) {
-		const QList<QObject *> owners = openAction->associatedObjects();
-		for (QObject *owner : owners)
-			if ((menu = qobject_cast<QMenu *>(owner)))
-				break;
-	}
-	if (menu) {
-		const QList<QAction *> actions = menu->actions();
-		const int position = actions.indexOf(openAction);
-		menu->insertAction(position + 1 < actions.size() ? actions.at(position + 1) : nullptr, action);
-	} else {
-		plugin->addWindowAction(action);
+	// File > Open... takes a file or a folder.
+	if (QAction *openAction = plugin->managedAction(QStringLiteral("main/file/open"))) {
+		openAction->disconnect(plugin->dialogParent());
+		connect(openAction, &QAction::triggered, this, &OpenFolder::choose);
 	}
 }
 
@@ -52,9 +35,18 @@ void OpenFolder::choose()
 		dir.cdUp();
 		start = dir.absolutePath();
 	}
-	const QString folder = QFileDialog::getExistingDirectory(plugin->dialogParent(), tr("Open Folder"), start);
-	if (!folder.isEmpty())
-		open(folder);
+	// With this mode the system's panel lets a folder be chosen as well as a
+	// file (only one of either).
+	QFileDialog dialog(plugin->dialogParent(), tr("Open File or Folder"), start, plugin->fileFilters());
+	dialog.setAcceptMode(QFileDialog::AcceptOpen);
+	dialog.setFileMode(QFileDialog::AnyFile);
+	if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty())
+		return;
+	const QString chosen = dialog.selectedFiles().first();
+	if (QFileInfo(chosen).isDir())
+		open(chosen);
+	else if (QFileInfo(chosen).isFile())
+		plugin->load(chosen);
 }
 
 /*!

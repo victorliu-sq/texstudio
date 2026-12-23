@@ -3,6 +3,7 @@
 #define Header_TxsPlugin_PdfViewer
 
 #include <QObject>
+#include <QStringList>
 
 class PDFDocument;
 class PDFWidget;
@@ -36,6 +37,8 @@ private:
 	bool zoomByWheel(PDFWidget *page, QWheelEvent *wheel);
 
 	TxsPlugin *plugin;
+	QStringList clickedWords;    ///< the words around the last click that asked for the source
+	int clickedWord = 0;         ///< which of them was under the mouse
 	double wheelDegrees = 0; ///< Cmd+wheel movement not yet turned into a zoom step
 };
 

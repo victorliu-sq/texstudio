@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "plugin/pdfviewer.h"
 
+#include "plugin/pdfjump.h"
+
 #include "configmanager.h"
 #include "latexeditorview.h"
 #include "qdocument.h"
@@ -20,6 +22,9 @@
 #include <QPainter>
 #include <QScrollBar>
 #include <QTimer>
+#include <poppler-qt6.h>
+#include <memory>
+#include <vector>
 #include <QToolBar>
 #include <QToolButton>
 
@@ -80,6 +85,53 @@ static void flashCursorLine(QEditor *editor)
 		flash->deleteLater();
 		editor->viewport()->update();
 	});
+}
+
+/*!
+ * The words of the page around position (in points), in reading order, with
+ * ligatures written out; *clicked is the index of the word at position.
+ * Empty when there is no word there.
+ */
+static QStringList wordsAround(PDFDocument *viewer, int pageIndex, const QPointF &position, int *clicked)
+{
+	const int neighbours = 4;
+	QStringList words;
+	const QSharedPointer<Poppler::Document> &document = viewer->popplerDoc();
+	if (document.isNull() || pageIndex < 0 || pageIndex >= document->numPages())
+		return words;
+	std::unique_ptr<Poppler::Page> page(document->page(pageIndex));
+	if (!page)
+		return words;
+	const std::vector<std::unique_ptr<Poppler::TextBox>> boxes = page->textList();
+	int hit = -1;
+	qreal nearest = 12; // points: a click between two words still counts
+	for (int i = 0; i < int(boxes.size()); ++i) {
+		const QRectF box = boxes[i]->boundingBox();
+		if (box.contains(position)) {
+			hit = i;
+			break;
+		}
+		const qreal dx = qMax(qMax(box.left() - position.x(), position.x() - box.right()), qreal(0));
+		const qreal dy = qMax(qMax(box.top() - position.y(), position.y() - box.bottom()), qreal(0));
+		if (dy < 1 && dx < nearest) {
+			nearest = dx;
+			hit = i;
+		}
+	}
+	if (hit < 0)
+		return words;
+	const int from = qMax(0, hit - neighbours), to = qMin(int(boxes.size()) - 1, hit + neighbours);
+	for (int i = from; i <= to; ++i) {
+		QString text = boxes[i]->text();
+		text.replace(QChar(0xFB00), QLatin1String("ff"));
+		text.replace(QChar(0xFB01), QLatin1String("fi"));
+		text.replace(QChar(0xFB02), QLatin1String("fl"));
+		text.replace(QChar(0xFB03), QLatin1String("ffi"));
+		text.replace(QChar(0xFB04), QLatin1String("ffl"));
+		words << text;
+	}
+	*clicked = hit - from;
+	return words;
 }
 
 PdfViewerTweaks::PdfViewerTweaks(TxsPlugin *host)
@@ -206,12 +258,34 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 	// editor and flash it. This connection can be older than Texstudio's own
 	// (the viewer is shown before Texstudio connects), so wait until every
 	// slot has run and the cursor has really moved.
-	connect(viewer, &PDFDocument::syncSource, this, [this] {
-		QTimer::singleShot(0, this, [this] {
-			if (LatexEditorView *view = plugin->currentEditorView()) {
-				vimScrollCursorLine(view->editor, VimScrollTarget::Center);
-				flashCursorLine(view->editor);
+	// Remember the words around a click that asks for the source; the viewer
+	// only passes on a rough cut of the text near it.
+	if (PDFWidget *page = viewer->widget()) {
+		connect(page, &PDFWidget::syncClick, this, [this, viewer](int pageIndex, const QPointF &position) {
+			clickedWords = wordsAround(viewer, pageIndex, position, &clickedWord);
+		});
+	}
+	connect(viewer, &PDFDocument::syncSource, this, [this](const QString &fileName, int, bool, const QString &pdfText) {
+		// Wait: the viewer hears of the click before the slot above does.
+		QTimer::singleShot(0, this, [this, fileName, pdfText] {
+			QStringList words = clickedWords;
+			int clicked = clickedWord;
+			clickedWords.clear();
+			if (words.isEmpty()) {
+				words = pdfText.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+				clicked = words.size() / 2;
 			}
+			LatexEditorView *view = plugin->currentEditorView();
+			if (!view)
+				return;
+			// SyncTeX is off for text that TeX typesets later than it reads
+			// it: find the clicked word itself.
+			if (QFileInfo(view->editor->fileName()) == QFileInfo(fileName)) {
+				if (LatexEditorView *found = jumpToClickedWord(plugin, view, words, clicked))
+					view = found;
+			}
+			vimScrollCursorLine(view->editor, VimScrollTarget::Center);
+			flashCursorLine(view->editor);
 		});
 	});
 

@@ -7,13 +7,14 @@
 class TxsPlugin;
 
 /*!
- * File > Open Folder... (Command-Shift-O): switch to another project.
+ * File > Open... (Command-O) takes a folder as well as a file.
  *
- * Pick a folder instead of a file. Its main file is found (main.tex, or else
- * the .tex file with \documentclass; a choice is offered when there are
- * several), the files of the previous project are closed, the main file is
- * opened and fixed as the file every build compiles, the Files panel shows
- * the folder, and the document is built and previewed.
+ * Choosing a folder switches to that project: its main file is found
+ * (main.tex, or else the .tex file with \documentclass; a choice is offered
+ * when there are several), the files of the previous project are closed, the
+ * main file is opened and fixed as the file every build compiles, the Files
+ * panel shows the folder, and the document is built and previewed. Choosing
+ * a file opens it as before.
  */
 class OpenFolder : public QObject
 {
@@ -22,7 +23,7 @@ class OpenFolder : public QObject
 public:
 	explicit OpenFolder(TxsPlugin *plugin);
 
-	//! Ask for a folder and open it.
+	//! Ask for a file or a folder and open it.
 	void choose();
 	//! Open folder; returns false when nothing was opened.
 	bool open(const QString &folder);
