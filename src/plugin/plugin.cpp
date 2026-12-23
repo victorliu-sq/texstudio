@@ -4,9 +4,11 @@
 #include "plugin/autoreload.h"
 #include "plugin/buildonsave.h"
 #include "plugin/filespanel.h"
+#include "plugin/linemarker.h"
 #include "plugin/openfolder.h"
 #include "plugin/pdfname.h"
 #include "plugin/pdfviewer.h"
+#include "plugin/sentences.h"
 #include "plugin/shortcuts.h"
 #include "configmanager.h"
 #include "editors.h"
@@ -36,6 +38,8 @@ TxsPlugin::TxsPlugin(Texstudio *window)
 	new FilesPanel(this);
 	new PdfViewerTweaks(this);
 	new OpenFolder(this);
+	new LineMarker(this);
+	new Sentences(this);
 	buildOnSave = new BuildOnSave(this);
 }
 

@@ -38,8 +38,14 @@ and tested on macOS only. The original TeXstudio README follows below.
 | Double click in the PDF | Jumps to the clicked word in the source, puts its line in the middle of the editor and flashes the whole line yellow for a second. The word is looked up in the source itself, so text that SyncTeX places on the wrong line is found too: text inside `\textcolor{...}{...}` or another macro argument, and the title, abstract and keywords that `\maketitle` typesets |
 | `Cmd`+click in the source | Jumps to that place in the PDF and puts it in the middle of the preview |
 | `Esc` | No longer closes the PDF preview |
+| **Contents** button in the PDF toolbar (after the zoom button) | Shows or hides the list of sections at the right of the PDF, with their numbers. A click on a section goes there in the PDF and to its `\section` line in the source |
+| The **One Sentence per Line** button at the end of the Review toolbar (also in the Edit menu) | Breaks the lines of the file, or of the selection, after every sentence. The PDF stays the same; one undo takes it back. The preamble, comments, verbatim, mathematics and tables are left alone, and so are full stops that do not end a sentence (e.g., et al., Fig., initials) |
 | The compile command leaves `<project>.pdf` instead of `main.pdf` | The preview and the jumps use that file. `<project>` is the line `% !TeX pdfname = ...` in the first 20 lines of the main file, or else the name of its folder, with every character that is not a letter or a digit turned into `_`, as in the name of an Overleaf download |
 
+Every line of the source that has text carries a small dot in front of it, so
+that the start of a line can be told from the rows a long line wraps into.
+
+The buttons of the PDF toolbar are larger than in stock TeXstudio.
 The PDF preview starts with the text selection tool rather than the magnifier,
 and its wheel scrolls three times as far as in stock TeXstudio. `Cmd`+wheel zooms
 in even steps of five points (90%, 95%, 100%, ...) instead of multiplying by
@@ -132,18 +138,21 @@ with `python3 src/plugin/vim/run-tests.py <path to the texstudio executable>`.
 | `src/plugin/autoreload.*` | Reload files changed on disk without asking |
 | `src/plugin/buildonsave.*` | Build on save and at start-up |
 | `src/plugin/rootfinder.*` | Finding the main file of a chapter |
-| `src/plugin/pdfviewer.*` | Recompile button, double click to source, default tool, wheel speed |
+| `src/plugin/pdfviewer.*` | Recompile button, double click to source, default tool, wheel speed, zoom, list of sections |
 | `src/plugin/pdfname.*` | Finds the PDF named after the project |
 | `src/plugin/openfolder.*` | File > Open takes a folder |
-| `src/plugin/pdfjump.*` | Finds the clicked word of the PDF in the source |
+| `src/plugin/pdfjump.*` | Finds the clicked word of the PDF, and the heading of a section, in the source |
+| `src/plugin/linemarker.*` | The dot in front of every source line |
+| `src/plugin/sentences.*` | One Sentence per Line |
 | `src/plugin/filespanel.*` | The Files panel keys and its file menu |
 | `src/plugin/shortcuts.*` | `Cmd+Return`, `Cmd+/` |
 | `src/plugin/vim/` | Vim key handling and registers |
 
-Upstream files are changed in four ways only: a few lines that create the
+Upstream files are changed in five ways only: a few lines that create the
 plugin, the hooks Vim mode needs inside the editor classes, one line in
-`PDFDocument.cpp` that centres the place a jump from the source lands on, and
-a hook in `BuildManager::findCompiledFile` that lets the plugin name the PDF.
+`PDFDocument.cpp` that centres the place a jump from the source lands on,
+a hook in `BuildManager::findCompiledFile` that lets the plugin name the PDF,
+and a `friend` line in `qdocument_p.h` that lets it widen the left padding.
 
 The Vim mode began as [feiyang-cai/texstudio-vim](https://github.com/feiyang-cai/texstudio-vim).
 

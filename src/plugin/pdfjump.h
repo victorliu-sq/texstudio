@@ -28,4 +28,13 @@ class TxsPlugin;
  */
 LatexEditorView *jumpToClickedWord(TxsPlugin *plugin, LatexEditorView *view, const QStringList &words, int clicked);
 
+/*!
+ * Put the cursor on the heading of a section. title is its entry in the list
+ * of sections of the PDF ("2.1 Ray Tracing Algorithm"); the \section,
+ * \subsection, ... line with that title is looked for in the main file and
+ * the files it inputs. Returns the editor it is in, or nullptr when no heading
+ * has that title (the abstract, the references).
+ */
+LatexEditorView *jumpToHeading(TxsPlugin *plugin, const QString &title);
+
 #endif

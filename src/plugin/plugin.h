@@ -34,6 +34,8 @@ class Texstudio;
  *  - pdfviewer:   Recompile button, double click to source, default tool
  *  - filespanel:  Command-Shift-E, type to find, Return, Escape, file menu
  *  - openfolder:  File > Open takes a folder, which switches to that project
+ *  - linemarker:  a dot in front of every source line
+ *  - sentences:   One Sentence per Line
  *  - shortcuts:   Command-Return to view, shortcut helpers
  *  - vim/:        the Vim key handling and registers
  */

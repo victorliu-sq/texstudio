@@ -7,6 +7,8 @@ set(SOURCE_FILES ${SOURCE_FILES}
     ${CMAKE_CURRENT_SOURCE_DIR}/rootfinder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfviewer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfname.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/linemarker.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/sentences.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfjump.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/openfolder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/filespanel.cpp
@@ -23,6 +25,8 @@ set(HEADER_FILES ${HEADER_FILES}
     ${CMAKE_CURRENT_SOURCE_DIR}/rootfinder.h
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfviewer.h
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfname.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/linemarker.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/sentences.h
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfjump.h
     ${CMAKE_CURRENT_SOURCE_DIR}/openfolder.h
     ${CMAKE_CURRENT_SOURCE_DIR}/filespanel.h

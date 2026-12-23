@@ -61,6 +61,33 @@ QString withoutComment(const QString &line)
 	return line;
 }
 
+/*!
+ * The lines as TeX reads them: without comments, and empty inside
+ * \begin{comment} ... \end{comment} and \iffalse ... \fi, where old wording
+ * is often kept.
+ */
+QStringList readLines(const QStringList &raw)
+{
+	QStringList lines;
+	bool skipped = false;
+	for (const QString &rawLine : raw) {
+		const QString line = withoutComment(rawLine);
+		if (!skipped && (line.contains(QLatin1String("\\begin{comment}")) || line.contains(QLatin1String("\\iffalse")))) {
+			skipped = true;
+			lines << QString();
+			continue;
+		}
+		if (skipped) {
+			if (line.contains(QLatin1String("\\end{comment}")) || line.contains(QLatin1String("\\fi")))
+				skipped = false;
+			lines << QString();
+			continue;
+		}
+		lines << line;
+	}
+	return lines;
+}
+
 struct SourceLine {
 	QString file; // empty: the file of the editor
 	int number;
@@ -116,8 +143,12 @@ LatexEditorView *jumpToClickedWord(TxsPlugin *plugin, LatexEditorView *view, con
 	static const QRegularExpression inputCommand(QStringLiteral("\\\\(?:input|include|subfile)\\s*\\{([^}]+)\\}"));
 	QList<SourceLine> lines;
 	int targetIndex = 0;
+	QStringList ownLines;
+	for (int i = 0; i < document->lines(); ++i)
+		ownLines << document->line(i).text();
+	ownLines = readLines(ownLines);
 	for (int i = first; i <= last; ++i) {
-		const QString text = withoutComment(document->line(i).text());
+		const QString text = ownLines.at(i);
 		if (i == target)
 			targetIndex = lines.size();
 		lines.append({QString(), i, text});
@@ -130,9 +161,9 @@ LatexEditorView *jumpToClickedWord(TxsPlugin *plugin, LatexEditorView *view, con
 					path += QLatin1String(".tex");
 				if (!QFileInfo(path).isFile() || QFileInfo(path) == here)
 					continue;
-				const QStringList inputLines = linesOfFile(plugin, path);
+				const QStringList inputLines = readLines(linesOfFile(plugin, path));
 				for (int k = 0; k < inputLines.size(); ++k)
-					lines.append({path, k, withoutComment(inputLines.at(k))});
+					lines.append({path, k, inputLines.at(k)});
 				break;
 			}
 		}
@@ -238,4 +269,75 @@ LatexEditorView *jumpToClickedWord(TxsPlugin *plugin, LatexEditorView *view, con
 		return view;
 	}
 	return nullptr;
+}
+
+namespace {
+
+//! Only the letters and digits, in lower case: markup and spacing do not count.
+QString plain(const QString &text)
+{
+	QString result;
+	for (const QChar character : text) {
+		if (character.isLetterOrNumber())
+			result += character.toLower();
+	}
+	return result;
+}
+
+struct Heading {
+	QString file;
+	int line = -1;
+};
+
+Heading findHeading(const QString &fileName, const QStringList &titles, int depth)
+{
+	static const QRegularExpression headingCommand(QStringLiteral("\\\\(?:sub)*section\\*?\\s*(?:\\[[^\\]]*\\])?\\s*\\{(.*)"));
+	static const QRegularExpression inputCommand(QStringLiteral("\\\\(?:input|include|subfile)\\s*\\{([^}]+)\\}"));
+	QFile file(fileName);
+	if (depth > 3 || !file.open(QIODevice::ReadOnly | QIODevice::Text))
+		return {};
+	const QDir base = QFileInfo(fileName).absoluteDir();
+	const QStringList lines = readLines(QString::fromUtf8(file.readAll()).split(QLatin1Char('\n')));
+	for (int number = 0; number < lines.size(); ++number) {
+		const QString &line = lines.at(number);
+		const QRegularExpressionMatch heading = headingCommand.match(line);
+		if (heading.hasMatch()) {
+			const QString text = plain(heading.captured(1));
+			for (const QString &title : titles) {
+				if (!title.isEmpty() && text.startsWith(title))
+					return {fileName, number};
+			}
+		}
+		QRegularExpressionMatchIterator inputs = inputCommand.globalMatch(line);
+		while (inputs.hasNext()) {
+			QString path = base.absoluteFilePath(inputs.next().captured(1).trimmed());
+			if (!QFileInfo(path).isFile())
+				path += QLatin1String(".tex");
+			const Heading found = findHeading(path, titles, depth + 1);
+			if (found.line >= 0)
+				return found;
+		}
+	}
+	return {};
+}
+
+} // namespace
+
+LatexEditorView *jumpToHeading(TxsPlugin *plugin, const QString &title)
+{
+	LatexDocument *main = plugin->mainDocument();
+	if (!main || main->getFileName().isEmpty())
+		return nullptr;
+	// With and without the number in front ("2.1", "A").
+	static const QRegularExpression number(QStringLiteral("^(?:[0-9]+|[A-Z])(?:\\.[0-9]+)*\\s+"));
+	QString unnumbered = title;
+	unnumbered.remove(number);
+	const Heading found = findHeading(main->getFileName(), {plain(unnumbered), plain(title)}, 0);
+	if (found.line < 0)
+		return nullptr;
+	LatexEditorView *view = plugin->load(found.file);
+	if (!view || !view->editor)
+		return nullptr;
+	view->editor->setCursorPosition(found.line, 0, false);
+	return view;
 }

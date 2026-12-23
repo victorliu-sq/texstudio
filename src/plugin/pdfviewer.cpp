@@ -27,13 +27,22 @@
 #include <vector>
 #include <QToolBar>
 #include <QToolButton>
+#include <QDockWidget>
+#include <QIcon>
+#include <QPixmap>
+#include <QSettings>
+#include <QFileInfo>
+#include <QTreeWidget>
 
 namespace {
 const int textSelectionTool = 3; // kSelectText in PDFDocument.cpp
 const int wheelSpeed = 3;        // times the stock scrolling distance
 const int extraZoomLevels[] = {90, 95}; // percent, added to the scale menu
 const int buttonZoom = 90;       // percent, what the toolbar's fit button sets
-const int wheelZoomStep = 5;     // percentage points per Cmd+wheel step
+const int wheelZoomStep = 5;
+const int pdfToolbarIconSize = 40;   // in TeXstudio's units: about 22 pixels on a Mac
+const int outlineWidth = 230;        // pixels, of the list of sections at the right of the PDF
+const QPointF headingOffset(40, 12); // points, from a bookmark's position into the text of its heading     // percentage points per Cmd+wheel step
 const char scaleButtonProperty[] = "txsPluginScaleButton";
 }
 
@@ -139,6 +148,10 @@ PdfViewerTweaks::PdfViewerTweaks(TxsPlugin *host)
 	, plugin(host)
 {
 	plugin->config().useEscForClosingEmbeddedViewer = false;
+	// The stock size (16, scaled down twice on a Mac) leaves the buttons of
+	// the PDF toolbar some 9 pixels wide.
+	if (plugin->config().guiPDFToolbarIconSize < pdfToolbarIconSize)
+		plugin->config().guiPDFToolbarIconSize = pdfToolbarIconSize;
 	qApp->installEventFilter(this);
 	// A viewer restored with the session is already on screen by now, so its
 	// Show event went by before the filter above was installed.
@@ -219,6 +232,93 @@ bool PdfViewerTweaks::eventFilter(QObject *watched, QEvent *event)
 	return QObject::eventFilter(watched, event);
 }
 
+//! A list with indented entries, for the button that shows the sections.
+static QIcon outlineIcon(const QColor &colour)
+{
+	QIcon icon;
+	for (int size : {16, 32, 64}) {
+		QPixmap pixmap(size, size);
+		pixmap.fill(Qt::transparent);
+		QPainter painter(&pixmap);
+		painter.setRenderHint(QPainter::Antialiasing);
+		painter.setPen(Qt::NoPen);
+		painter.setBrush(colour);
+		const qreal unit = size / 16.0;
+		const qreal rows[4][2] = {{2, 12}, {5, 9}, {5, 9}, {2, 12}}; // left edge, width
+		for (int row = 0; row < 4; ++row)
+			painter.drawRoundedRect(QRectF(rows[row][0] * unit, (2.5 + row * 3.3) * unit, rows[row][1] * unit, 1.6 * unit), 0.8 * unit, 0.8 * unit);
+		icon.addPixmap(pixmap);
+	}
+	return icon;
+}
+
+/*!
+ * Show the viewer's list of sections (the bookmarks of the PDF, which carry
+ * the section numbers) at the right of the page. The viewer keeps it hidden
+ * while it is embedded. A click goes to the section in the PDF, as before,
+ * and now in the source as well.
+ */
+void PdfViewerTweaks::showOutline(PDFDocument *viewer)
+{
+	auto *outline = viewer->findChild<QDockWidget *>(QStringLiteral("outline"));
+	if (!outline)
+		return;
+	viewer->addDockWidget(Qt::RightDockWidgetArea, outline);
+	outline->setFloating(false);
+	QSettings settings(QStringLiteral("texstudio-vim"), QStringLiteral("plugin"));
+	outline->setVisible(settings.value(QStringLiteral("pdf/outlineVisible"), true).toBool());
+	viewer->resizeDocks({outline}, {outlineWidth}, Qt::Horizontal);
+
+	// A button in the toolbar, after the zoom button, shows and hides it.
+	QAction *toggle = outline->toggleViewAction();
+	toggle->setIcon(outlineIcon(viewer->palette().color(QPalette::WindowText)));
+	toggle->setToolTip(tr("Contents: show or hide the list of sections"));
+	connect(toggle, &QAction::triggered, this, [](bool visible) {
+		QSettings(QStringLiteral("texstudio-vim"), QStringLiteral("plugin")).setValue(QStringLiteral("pdf/outlineVisible"), visible);
+	});
+	if (auto *toolBar = viewer->findChild<QToolBar *>(QStringLiteral("toolBar"))) {
+		const QList<QAction *> actions = toolBar->actions();
+		QAction *before = nullptr;
+		for (int i = 0; i < actions.size(); ++i) {
+			if (actions.at(i)->objectName().endsWith(QLatin1String("/fitToWindow")))
+				before = i + 1 < actions.size() ? actions.at(i + 1) : nullptr;
+		}
+		toolBar->insertAction(before, toggle);
+	}
+	auto *tree = outline->findChild<QTreeWidget *>();
+	if (!tree)
+		return;
+	// Sections and subsections in view; deeper levels open on demand.
+	auto expand = [tree] { QTimer::singleShot(0, tree, [tree] { tree->expandToDepth(0); }); };
+	connect(viewer, &PDFDocument::documentLoaded, tree, expand);
+	expand();
+	connect(tree, &QTreeWidget::itemClicked, this, [this, viewer](QTreeWidgetItem *item) {
+		const QString title = item->text(0), destination = item->text(1);
+		// After the viewer's own slot has moved the page.
+		QTimer::singleShot(50, viewer, [this, viewer, title, destination] {
+			if (LatexEditorView *view = jumpToHeading(plugin, title)) {
+				vimScrollCursorLine(view->editor, VimScrollTarget::Center);
+				flashCursorLine(view->editor);
+				return;
+			}
+			// No \section line with this title (the abstract, the
+			// references): ask SyncTeX for the source of a place just
+			// inside the text the bookmark points at.
+			const QSharedPointer<Poppler::Document> &document = viewer->popplerDoc();
+			const Poppler::LinkDestination target(destination);
+			const int pageIndex = target.pageNumber() - 1;
+			if (document.isNull() || !viewer->widget() || pageIndex < 0 || pageIndex >= document->numPages())
+				return;
+			std::unique_ptr<Poppler::Page> page(document->page(pageIndex));
+			if (!page)
+				return;
+			const QSizeF size = page->pageSizeF();
+			const QPointF inHeading(target.left() * size.width() + headingOffset.x(), target.top() * size.height() + headingOffset.y());
+			emit viewer->widget()->syncClick(pageIndex, inHeading, true);
+		});
+	});
+}
+
 void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 {
 #ifndef NO_POPPLER_PREVIEW
@@ -239,6 +339,8 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 	if (viewer->property("txsPluginCustomized").toBool())
 		return;
 	viewer->setProperty("txsPluginCustomized", true);
+
+	showOutline(viewer);
 
 	build->setIconText(tr("Recompile"));
 	build->setToolTip(tr("Recompile and refresh the preview"));

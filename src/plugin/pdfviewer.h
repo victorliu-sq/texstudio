@@ -34,6 +34,7 @@ protected:
 private:
 	void customizeOpenViewers();
 	void customizeViewer(PDFDocument *viewer);
+	void showOutline(PDFDocument *viewer);
 	bool zoomByWheel(PDFWidget *page, QWheelEvent *wheel);
 
 	TxsPlugin *plugin;
