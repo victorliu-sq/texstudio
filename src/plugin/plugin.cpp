@@ -6,6 +6,7 @@
 #include "plugin/filespanel.h"
 #include "plugin/linemarker.h"
 #include "plugin/openfolder.h"
+#include "plugin/quickopen.h"
 #include "plugin/pdfname.h"
 #include "plugin/pdfviewer.h"
 #include "plugin/sentences.h"
@@ -38,6 +39,7 @@ TxsPlugin::TxsPlugin(Texstudio *window)
 	new FilesPanel(this);
 	new PdfViewerTweaks(this);
 	new OpenFolder(this);
+	new QuickOpen(this);
 	new LineMarker(this);
 	new Sentences(this);
 	buildOnSave = new BuildOnSave(this);

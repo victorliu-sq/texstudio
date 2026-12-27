@@ -11,6 +11,7 @@ set(SOURCE_FILES ${SOURCE_FILES}
     ${CMAKE_CURRENT_SOURCE_DIR}/sentences.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfjump.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/openfolder.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/quickopen.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/filespanel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/shortcuts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/vim/viminputbinding.cpp
@@ -29,6 +30,7 @@ set(HEADER_FILES ${HEADER_FILES}
     ${CMAKE_CURRENT_SOURCE_DIR}/sentences.h
     ${CMAKE_CURRENT_SOURCE_DIR}/pdfjump.h
     ${CMAKE_CURRENT_SOURCE_DIR}/openfolder.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/quickopen.h
     ${CMAKE_CURRENT_SOURCE_DIR}/filespanel.h
     ${CMAKE_CURRENT_SOURCE_DIR}/shortcuts.h
     ${CMAKE_CURRENT_SOURCE_DIR}/vim/viminputbinding.h

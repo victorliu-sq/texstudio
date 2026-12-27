@@ -38,6 +38,8 @@ and tested on macOS only. The original TeXstudio README follows below.
 | Double click in the PDF | Jumps to the clicked word in the source, puts its line in the middle of the editor and flashes the whole line yellow for a second. The word is looked up in the source itself, so text that SyncTeX places on the wrong line is found too: text inside `\textcolor{...}{...}` or another macro argument, and the title, abstract and keywords that `\maketitle` typesets |
 | `Cmd`+click in the source | Jumps to that place in the PDF and puts it in the middle of the preview |
 | `Esc` | No longer closes the PDF preview |
+| `Command-P` | Go to File: a search box over the editor. Empty, it lists the files used most recently; typing finds files of the project (the folder of the Files panel) and recent files by name or path, several words narrowing the match. Up and Down choose, Return opens, Escape closes |
+| `Control-Shift-Command-P` | Print Source Code, which had `Command-P` |
 | **Contents** button in the PDF toolbar (after the zoom button) | Shows or hides the list of sections at the right of the PDF, with their numbers. A click on a section goes there in the PDF and to its `\section` line in the source |
 | The **One Sentence per Line** button at the end of the Review toolbar (also in the Edit menu) | Breaks the lines of the file, or of the selection, after every sentence. The PDF stays the same; one undo takes it back. The preamble, comments, verbatim, mathematics and tables are left alone, and so are full stops that do not end a sentence (e.g., et al., Fig., initials) |
 | The compile command leaves `<project>.pdf` instead of `main.pdf` | The preview and the jumps use that file. `<project>` is the line `% !TeX pdfname = ...` in the first 20 lines of the main file, or else the name of its folder, with every character that is not a letter or a digit turned into `_`, as in the name of an Overleaf download |
@@ -142,6 +144,7 @@ with `python3 src/plugin/vim/run-tests.py <path to the texstudio executable>`.
 | `src/plugin/pdfname.*` | Finds the PDF named after the project |
 | `src/plugin/openfolder.*` | File > Open takes a folder |
 | `src/plugin/pdfjump.*` | Finds the clicked word of the PDF, and the heading of a section, in the source |
+| `src/plugin/quickopen.*` | Go to File (`Command-P`) |
 | `src/plugin/linemarker.*` | The dot in front of every source line |
 | `src/plugin/sentences.*` | One Sentence per Line |
 | `src/plugin/filespanel.*` | The Files panel keys and its file menu |
