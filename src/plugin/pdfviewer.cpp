@@ -340,6 +340,15 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 		return;
 	viewer->setProperty("txsPluginCustomized", true);
 
+	// The viewer's own Print has Command-P as well; two actions on one key
+	// cancel each other, and Command-P is Go to File (quickopen).
+	const QKeySequence commandP(Qt::CTRL | Qt::Key_P);
+	const QList<QAction *> viewerActions = viewer->findChildren<QAction *>();
+	for (QAction *action : viewerActions) {
+		QList<QKeySequence> shortcuts = action->shortcuts();
+		if (shortcuts.removeAll(commandP) > 0)
+			action->setShortcuts(shortcuts);
+	}
 	showOutline(viewer);
 
 	build->setIconText(tr("Recompile"));
