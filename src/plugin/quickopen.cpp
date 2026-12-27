@@ -11,6 +11,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QFileSystemModel>
 #include <QFrame>
@@ -152,13 +153,43 @@ void QuickOpen::noteCurrentFile()
 	settings().setValue(QStringLiteral("quickopen/recent"), recent);
 }
 
+//! The folder whose files can be searched: the one the Files panel shows, or
+//! the main file's folder while that panel has never been opened. Empty when
+//! that would mean walking the home folder or anything above it: the Files
+//! model answers "." before it is given a folder, which is "/" for an app
+//! started from the Dock, and reading the whole disk both takes minutes and
+//! makes macOS ask for access to Downloads, Documents and the like.
+QString QuickOpen::projectRoot() const
+{
+	QString folder;
+	if (plugin->filesModel() && plugin->filesView() && plugin->filesView()->rootIndex().isValid())
+		folder = plugin->filesModel()->filePath(plugin->filesView()->rootIndex());
+	if (folder.isEmpty()) {
+		if (LatexEditorView *view = plugin->currentEditorView()) {
+			const LatexDocument *document = view->document ? view->document->getRootDocument() : nullptr;
+			const QString file = document ? document->getFileName() : QString();
+			if (!file.isEmpty())
+				folder = QFileInfo(file).absolutePath();
+		}
+	}
+	if (folder.isEmpty() || !QDir::isAbsolutePath(folder))
+		return QString();
+	folder = QDir::cleanPath(folder);
+	const QString home = QDir::cleanPath(QDir::homePath());
+	if (folder == home || home.startsWith(folder == QLatin1String("/") ? folder : folder + QLatin1Char('/')))
+		return QString();
+	return folder;
+}
+
 QStringList QuickOpen::projectFiles() const
 {
 	QStringList files;
-	if (root.isEmpty() || QDir(root) == QDir::home() || QDir(root).isRoot())
-		return files; // no project: do not walk the whole disk
+	if (root.isEmpty())
+		return files;
 	QStringList folders{root};
-	while (!folders.isEmpty() && files.size() < maxProjectFiles) {
+	QElapsedTimer spent; // the box must open at once, however large the folder
+	spent.start();
+	while (!folders.isEmpty() && files.size() < maxProjectFiles && spent.elapsed() < 400) {
 		const QFileInfoList entries = QDir(folders.takeFirst()).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
 		for (const QFileInfo &entry : entries) {
 			if (entry.isDir()) {
@@ -346,7 +377,7 @@ void QuickOpen::show()
 		return;
 	}
 	noteCurrentFile();
-	root = plugin->filesModel() ? plugin->filesModel()->rootPath() : QString();
+	root = projectRoot();
 	project = projectFiles();
 	input->blockSignals(true);
 	input->clear();

@@ -42,6 +42,7 @@ private:
 	void openCurrent();
 	void hide();
 	void place();
+	QString projectRoot() const;
 	QStringList projectFiles() const;
 
 	TxsPlugin *plugin;
