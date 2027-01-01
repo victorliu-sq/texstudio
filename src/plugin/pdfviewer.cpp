@@ -348,6 +348,11 @@ void PdfViewerTweaks::customizeViewer(PDFDocument *viewer)
 		QList<QKeySequence> shortcuts = action->shortcuts();
 		if (shortcuts.removeAll(commandP) > 0)
 			action->setShortcuts(shortcuts);
+		// The viewer's "Close something" shares Escape with the main window's
+		// Close Element; seen from the editor the two cancel each other out.
+		// Keep the viewer's to the viewer.
+		if (shortcuts.contains(QKeySequence(Qt::Key_Escape)))
+			action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
 	}
 	showOutline(viewer);
 

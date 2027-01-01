@@ -620,6 +620,12 @@ public:
     {
         if (!event) return false;
         if (isVimCancelChord(event)) return true;
+        // Escape is also the shortcut of Close Element, and of the PDF
+        // preview's own close action; with both present Qt finds the key
+        // ambiguous and runs neither. While there is a mode or a half-typed
+        // command to leave, take the key as an ordinary key press.
+        if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier && hasSomethingToCancel())
+            return true;
         if (m_mode == VimMode::Normal && isVimRedoShortcut(event))
             return true;
         // Otherwise Ctrl-A and Ctrl-X are Select All and Cut outside macOS.
@@ -636,6 +642,18 @@ public:
                && (m_mode == VimMode::Normal || m_mode == VimMode::Visual
                    || m_mode == VimMode::VisualLine || m_mode == VimMode::VisualBlock);
 #endif
+    }
+
+    //! A count, register, operator or other prefix has been typed in Normal mode.
+    bool hasPendingCommand() const
+    {
+        return m_waitingForRegister || m_selectedRegister != QLatin1Char('"') || m_pendingFind != VimFindKind::None || m_pendingMarkAction != VimPendingMarkAction::None || m_count > 0 || m_lastG || m_lastZ || m_pendingReplace || m_waitingForTextObject || m_pendingOperator != VimOperator::None;
+    }
+
+    //! Escape would do something here: leave a mode or drop a half-typed command.
+    bool hasSomethingToCancel() const
+    {
+        return m_mode != VimMode::Normal || hasPendingCommand();
     }
 
     bool handleEscapeShortcut(QEditor *editor)
@@ -659,7 +677,7 @@ public:
             normalizeNormalCursor(editor);
             return true;
         case VimMode::Normal:
-            if (m_waitingForRegister || m_selectedRegister != QLatin1Char('"') || m_pendingFind != VimFindKind::None || m_pendingMarkAction != VimPendingMarkAction::None || m_count > 0 || m_lastG || m_lastZ || m_pendingReplace || m_waitingForTextObject || m_pendingOperator != VimOperator::None) {
+            if (hasPendingCommand()) {
                 clearPending(editor);
                 normalizeNormalCursor(editor);
                 return true;
